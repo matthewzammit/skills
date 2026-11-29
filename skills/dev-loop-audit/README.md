@@ -150,6 +150,9 @@ Speed: how long does a run take, and what does it cost?
   longer is not a win. OpenClaw's smaller runner cost 41.7% less for the same 240 test files and took 16.5% longer.
 - **Budgets that fail the job**: a time budget per stage (waiting, setup, lint, typecheck, each shard), and a step
   that fails the job over budget, so the pull request that makes CI slow is the one that sees it.
+- **One plugin holds the build**: when a build or transform step is a top step, the tool's own timing report shows
+  whether one plugin does slow work on every file to find something few files have. A cheap text check before the
+  slow work fixes it.
 - **Shards prove they ran every file**: a last step checks that the shards together ran every test file once, so a
   crashed shard or a missed folder cannot pass green. Each shard gets its own throwaway database.
 
@@ -226,7 +229,7 @@ Speed: how long does a push take?
 
 The part most audits miss. It reads Claude Code's own transcripts on your machine, counts tool time without double
 counting calls that overlap, and leaves out time that was the person's (a question, an approval, a prompt left open
-overnight).
+overnight) and time the machine stopped (it slept, restarted or froze while a quick tool's call was open).
 
 - **Waits**: `sleep` calls, sleeps before a check that already waits, loops with no limit, and waits that ran out
   their timeout because the text never showed.

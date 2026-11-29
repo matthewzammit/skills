@@ -16,6 +16,10 @@
  *   (waiting on an agent), not model time.
  * - A call that waits on the person (a question, a plan to approve) or runs over 30 minutes (a permission prompt
  *   left open) is person time: it is left out of tool and wall time and listed apart.
+ * - A machine stall is 10 minutes or more in which no call starts or ends in any session, while a quick tool's call
+ *   (a Read, an Edit, a task-list update: tools that never wait on their own) stays open across it. The machine slept,
+ *   restarted or froze. Every call open across it is left out of tool and wall time and listed apart, so one stall is
+ *   not read as slow work. A long command alone in one session is not a stall: no quick tool spans it.
  * - A QA episode starts after 20 minutes with no QA call; setup is its start to its first input. A start helper that
  *   prints "ready in N s" counts N, not the whole call (the same call may chain other commands after it).
  * - A check step is an input to the first screen seen after it (no other input between, under 10 minutes).
@@ -39,6 +43,25 @@ const READY = /ready in (\d+(?:\.\d+)?)\s*s/i;
 const has = (r, t) => r.tags.includes(t);
 const WAITS_ON_PERSON = new Set(['AskUserQuestion', 'ExitPlanMode']);
 const STALLED_S = 1800;
+const STALL_MS = 10 * 60000;
+const QUICK_TOOL_RE = /^(?:Read|Edit|Write|Grep|Glob|ToolSearch|TodoWrite|NotebookEdit)$|^mcp__ccd_turn__/;
+
+/**
+ * The machine stalls in a set of calls (see the header): `[start, end]` in ms, merged and sorted.
+ *
+ * @param {{ name: string, t0: number, t1: number | null }[]} calls
+ * @returns {[number, number][]}
+ */
+function machineStalls(calls) {
+  const pts = calls.flatMap((r) => (r.t1 == null ? [r.t0] : [r.t0, r.t1])).sort((a, b) => a - b);
+  const out = [];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [a, b] = [pts[i], pts[i + 1]];
+    if (b - a < STALL_MS) continue;
+    if (calls.some((r) => QUICK_TOOL_RE.test(r.name) && r.t1 != null && r.t0 <= a && r.t1 >= b)) out.push([a, b]);
+  }
+  return out;
+}
 const SEEN = (r) => has(r, 'screen_seen');
 const LOOK_IN_MESSAGE = ['screenshot', 'ax_read', 'page_read', 'screen_read'];
 /** How many inputs one call made: a Bash call that chains several taps counts each one. */
@@ -175,6 +198,13 @@ function compute(data, ci, fixes = null, checks = null) {
   const calls = data.calls.map((r) => ({
     ...r, t0: ms(r.ts_use), t1: r.ts_res ? ms(r.ts_res) : null, wait: WAITS_ON_PERSON.has(r.name) || r.tool_s > STALLED_S,
   }));
+  const stalls = machineStalls(calls);
+  for (const r of calls) {
+    if (r.t1 != null && stalls.some(([a, b]) => r.t0 <= a && r.t1 >= b)) {
+      r.stalled = true;
+      r.wait = true;
+    }
+  }
   const bySession = new Map();
   for (const r of calls) {
     if (!bySession.has(r.session)) bySession.set(r.session, []);
@@ -232,7 +262,8 @@ function compute(data, ci, fixes = null, checks = null) {
 
   // Agent time: every call.
   const long = calls.filter((r) => r.tool_s > 60 && !r.wait);
-  const waits = calls.filter((r) => r.wait && r.tool_s != null);
+  const waits = calls.filter((r) => r.wait && !r.stalled && r.tool_s != null);
+  const stalled = calls.filter((r) => r.stalled);
   const agent = {
     sessions: bySession.size,
     calls: calls.length,
@@ -245,6 +276,13 @@ function compute(data, ci, fixes = null, checks = null) {
     person_waits: waits.length,
     person_wait_min: round(sum(waits.map((r) => r.tool_s)) / 60, 1),
     person_wait_examples: waits.sort((a, b) => b.tool_s - a.tool_s).slice(0, 5).map((r) => ({ session: r.session.slice(0, 8), at: r.ts_use.slice(5, 16), s: Math.round(r.tool_s), what: r.name })),
+    machine_stalls: stalls.length,
+    machine_stall_min: round(sum(stalls.map(([a, b]) => b - a)) / 60000, 1),
+    machine_stall_calls: stalled.length,
+    machine_stall_examples: stalls.map(([a, b]) => ({
+      from: new Date(a).toISOString().slice(5, 16), min: round((b - a) / 60000, 1),
+      sessions: new Set(stalled.filter((r) => r.t0 <= a && r.t1 >= b).map((r) => r.session.slice(0, 8))).size,
+    })),
     calls_over_60s: long.length,
     calls_over_60s_min: round(sum(long.map((r) => r.tool_s)) / 60, 1),
     long_calls: long.sort((a, b) => b.tool_s - a.tool_s).slice(0, 15).map((r) => ({
@@ -558,8 +596,9 @@ function summary(M) {
   const out = [];
   const line = (k, v) => out.push(`${k}: ${typeof v === 'object' && v !== null ? JSON.stringify(v) : v}`);
   out.push(`# Window ${M.window.from} to ${M.window.to} (end exclusive, local time). Every "at" below is UTC.`, '', '## Agent');
-  for (const [k, v] of Object.entries(M.agent)) if (!['person_wait_examples', 'long_calls', 'top_bash_shapes', 'top_bash_shapes_by_min', 'retry_examples', 'rerun_green_examples', 'fix_loop_examples', 'loops_unbounded_over_60s', 'hook_refusals_by_text'].includes(k)) line(k, v);
+  for (const [k, v] of Object.entries(M.agent)) if (!['person_wait_examples', 'machine_stall_examples', 'long_calls', 'top_bash_shapes', 'top_bash_shapes_by_min', 'retry_examples', 'rerun_green_examples', 'fix_loop_examples', 'loops_unbounded_over_60s', 'hook_refusals_by_text'].includes(k)) line(k, v);
   out.push('waits on the person (left out of tool and wall time):', ...M.agent.person_wait_examples.map((e) => `  ${JSON.stringify(e)}`));
+  out.push('machine stalls (slept, restarted or froze; calls open across one are left out of tool and wall time):', ...M.agent.machine_stall_examples.map((e) => `  ${JSON.stringify(e)}`));
   out.push(`long calls (the ${M.agent.long_calls.length} longest of ${M.agent.calls_over_60s}):`, ...M.agent.long_calls.map((e) => `  ${JSON.stringify(e)}`));
   out.push('retries:', ...M.agent.retry_examples.map((e) => `  ${JSON.stringify(e)}`));
   out.push('checks run again with no edit between, failed then passed:', ...M.agent.rerun_green_examples.map((e) => `  ${JSON.stringify(e)}`));
@@ -612,4 +651,4 @@ if (require.main === module) {
   try { main(); printElapsed(); } catch (e) { console.error(e.message); printElapsed(); process.exit(1); }
 }
 
-module.exports = { rerunGreen, fixLoops, checkKey, readyClipped, compute, trendRow, appendTrend, unionMin, shape, timeShape, TREND_COLUMNS };
+module.exports = { machineStalls, rerunGreen, fixLoops, checkKey, readyClipped, compute, trendRow, appendTrend, unionMin, shape, timeShape, TREND_COLUMNS };
