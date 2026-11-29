@@ -317,3 +317,25 @@ test('a push the hook refused does not count as the one that repeats the gate', 
   const M = compute(data([gateRun(0, 60), pushRun(300, 301, { tags: ['git_push', 'hook_refused'] })]));
   assert.strictEqual(M.gate.gate_then_push, 0);
 });
+
+test('a machine stall: no call starts or ends for 10 min while a quick tool is open, so its calls leave the totals', () => {
+  const s = (id) => ({ session: `sess-${id}` });
+  const M = compute(data([
+    call(0, 1400, { ...s('aaaa'), name: 'Read' }), // a Read open for 23 min: the machine stopped
+    call(5, 1395, { ...s('bbbb') }), // a command in another session, open across the same gap
+    call(1410, 1420, { ...s('aaaa') }),
+  ]));
+  assert.strictEqual(M.agent.machine_stalls, 1);
+  assert.strictEqual(M.agent.machine_stall_calls, 2);
+  assert.strictEqual(M.agent.machine_stall_examples[0].sessions, 2);
+  assert.strictEqual(M.agent.calls_over_60s, 0);
+  assert.strictEqual(M.agent.person_waits, 0);
+  assert.ok(M.agent.wall_min < 1);
+});
+
+test('a long command alone is not a stall, even with nothing else running', () => {
+  const M = compute(data([call(0, 600), call(610, 612, { name: 'Read' })]));
+  assert.strictEqual(M.agent.machine_stalls, 0);
+  assert.strictEqual(M.agent.calls_over_60s, 1);
+  assert.strictEqual(M.agent.calls_over_60s_min, 10);
+});
