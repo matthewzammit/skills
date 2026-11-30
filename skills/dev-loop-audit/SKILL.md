@@ -30,14 +30,18 @@ Done when: a config exists and says where records go, which workflows are CI, th
 
 From `$ARGUMENTS`: empty or "last week" is last Monday to this Monday (local time); "last 7 days" is `--days 7`;
 two dates are `--from A --to B` (`--to` is the day after the last day). Run `date` first; never guess today.
-Read the record folder's `trend.csv` and the last report, so you know last week's numbers and past fixes.
+Read the record folder's `trend.csv` and the last report, so you know last week's numbers and past fixes. In the
+last report, read its findings, "Proposed fixes" and "Built" sections too: step 7 labels each finding and fix
+against them. For each fix it proposed and did not build, check where it stands now: built on a branch or in an open
+pull request and not merged, merged to the main branch, or still waiting on a person's decision.
 
 If the default window equals one whose row is already in `trend.csv` (a row's first column is its window's first
 Monday, so the run fires on a day that gives the same last Monday), say so and audit the current week so far instead:
 `--from <this Monday> --to <tomorrow>`. Mark every number in the report as partial, and do not append a trend row
 that would later be mistaken for a full week.
 
-Done when: you can say the window in one line, and you have last week's row (or know this is the first run).
+Done when: you can say the window in one line, you have last week's row (or know this is the first run), and you know
+where each of the last report's unbuilt fixes stands.
 
 ## 3. Measure
 
@@ -106,6 +110,15 @@ Reply in the chat, short:
 
 - Minutes lost per area (CI, gate, agent time), one line each, with the change from last week.
 - What broke, most minutes first. What got slower or faster, most minutes first. What is already right.
+- Every finding and every proposed fix carries one label, against the last report (step 2):
+  - `new`: not in the last report.
+  - `repeat`: found or proposed before, and not done. Say which: not built, or built but not merged or not on the
+    main branch yet, and where it waits (the branch, the pull request). A repeat that waits on something outside
+    the fix (an open pull request, a person's decision) names that wait. Do not ask again to build it.
+  - `grew`: found before, and it costs more minutes now. Give both numbers.
+  - `back`: built before, and not holding this week.
+- If the last report read the same window only in part (a partial report, step 2), say which findings are new only
+  because the data is now complete, so they do not read as missed last time.
 - The proposed fixes, numbered, ranked by minutes saved a week, each marked Reliability or Speed and its area,
   with your pick. Each fix says what it does to both clocks: billed minutes and how long someone waits. A fix
   that cuts one and raises the other says so ("parallel jobs: 2 min less wait, +3 billed min a run"). Drop a speed
