@@ -88,10 +88,14 @@ function countBy(xs, fn) {
   return out;
 }
 
-/** Milliseconds a gh or git call may take: DEV_LOOP_AUDIT_TIMEOUT_MS, else 120000. */
+/**
+ * Milliseconds a gh or git call may take: DEV_LOOP_AUDIT_TIMEOUT_MS, else 300000. A paginated runs list on a busy week
+ * (about 100 runs a day) took over 120 s, the old default.
+ */
+const DEFAULT_TIMEOUT_MS = 300000;
 function timeoutMs(env = process.env) {
   const n = Number(env.DEV_LOOP_AUDIT_TIMEOUT_MS);
-  return Number.isFinite(n) && n > 0 ? n : 120000;
+  return Number.isFinite(n) && n > 0 ? n : DEFAULT_TIMEOUT_MS;
 }
 
 /** Run a command and return its stdout, or throw with its stderr. A call that outlasts the timeout is killed and named. */
@@ -102,7 +106,7 @@ function run(cmd, args, opts = {}) {
   } catch (e) {
     if (e && (e.code === 'ETIMEDOUT' || (e.killed && e.signal))) {
       const shown = `${cmd} ${args.join(' ')}`.slice(0, 120);
-      throw new Error(`timed out after ${timeout / 1000} s: ${shown} (raise DEV_LOOP_AUDIT_TIMEOUT_MS to wait longer)`);
+      throw new Error(`timed out after ${timeout / 1000} s: ${shown}. To wait longer, run it again with DEV_LOOP_AUDIT_TIMEOUT_MS=${timeout * 2}.`);
     }
     throw e;
   }

@@ -53,7 +53,8 @@ node ${CLAUDE_SKILL_DIR}/scripts/metrics.js --calls $OUT/calls.json --ci $OUT/ci
 ```
 
 `<window>` is the same options for each, one per argument (in zsh, an unquoted `$VAR` does not split: use an
-array). `ci-runs.js` needs `gh` signed in; it checks the API rate limit first and says so if it is low.
+array). `ci-runs.js` needs `gh` signed in; it checks the API rate limit first and says so if it is low. Each `gh` or `git`
+call may take 300 s; on a timeout the script names the call and the `DEV_LOOP_AUDIT_TIMEOUT_MS` value to run it again with.
 `repo-checks.js` reads the files as they are now and lists the commits since the window end that changed workflows
 or hooks: a finding one of them fixes is reported as "fixed since", not as open. If a script
 misses a command shape this repo uses (its own helper scripts), add a tag to the config's `tags` and run again;
