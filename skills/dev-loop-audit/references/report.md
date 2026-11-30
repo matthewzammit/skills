@@ -56,7 +56,7 @@ replaced, so a re-run does not double it. Empty means not measurable that week; 
 | `gate_then_push`, `gate_then_push_min` | Gate commands run by hand in the foreground and followed by a push in the same session within 30 minutes; their minutes. Added later, so a trend file from before has empty cells for older weeks |
 | `qa_inputs`, `qa_wall_min`, `qa_model_min`, `qa_per_input_s` | Taps and clicks; QA time; QA time per input |
 | `check_step_median_s`, `batched_step_share` | Input to screen seen; share of inputs whose look shared the message |
-| `agent_wait_min` | Minutes the main thread waited for a background subagent to hand back. Added later, so a trend file from before has empty cells for older weeks |
+| `agent_wait_min` | Minutes the main thread waited for a background subagent: from a background `Agent` launch to its hand-back or the call that reads its result back, and any gap before a hand-back (references/checks-agent-time.md "Agent wait"). Added later, so a trend file from before has empty cells for older weeks |
 | `until_misses`, `until_miss_min` | Calls that waited with `--until` and whose output says the wait timed out or matched nothing; their minutes. Added later, like `agent_wait_min` |
 | `ci_stuck_queued` | CI runs still queued or in progress more than 6 hours after they were created, at audit time (ids in `ci.txt`). Added later, like `agent_wait_min` |
 | `agent_commits`, `verified_share` | Agent commits in the window; the share with a stamp that says how they were checked (not `none`, not unstamped), 0 to 1. Empty when the repo has no history for the window. Added later, like `agent_wait_min` |

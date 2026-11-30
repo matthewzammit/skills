@@ -152,6 +152,26 @@ test('a subagent hand-back is recorded apart from the person', () => {
   assert.strictEqual(state.agentEvents.length, 2);
 });
 
+test('a background Agent call keeps its agent id, and its hand-back names the call', () => {
+  const { state } = parse([
+    { type: 'assistant', sessionId: 's1', timestamp: '2026-10-20T09:00:00.000Z', message: { id: 'm1', content: [
+      { type: 'tool_use', id: 'toolu_A', name: 'Agent', input: { description: 'loop', prompt: 'x', run_in_background: 'true' } },
+      { type: 'tool_use', id: 'toolu_B', name: 'Agent', input: { description: 'fg', prompt: 'y' } },
+    ] } },
+    { type: 'user', sessionId: 's1', timestamp: '2026-10-20T09:00:01.000Z', message: { content: [
+      { type: 'tool_result', tool_use_id: 'toolu_A', content: [{ type: 'text', text: 'Async agent launched successfully.\nagentId: aaf086 (internal ID)' }] },
+    ] } },
+    { type: 'user', sessionId: 's1', timestamp: '2026-10-20T09:05:00.000Z', origin: { kind: 'task-notification' },
+      message: { content: '<task-notification>\n<task-id>aaf086</task-id>\n<tool-use-id>toolu_A</tool-use-id>\n</task-notification>' } },
+  ]);
+  const calls = buildCalls(state, compileConfig({}));
+  const a = calls.find((c) => c.id === 'toolu_A');
+  assert.strictEqual(a.bg, true);
+  assert.strictEqual(a.agent_id, 'aaf086');
+  assert.ok(!calls.find((c) => c.id === 'toolu_B').bg);
+  assert.strictEqual(state.agentEvents[0].use_id, 'toolu_A');
+});
+
 test('git push inside a heredoc body or a quoted string is not a push', () => {
   assert.ok(tagsOf('git push origin main').tags.includes('git_push'));
   assert.ok(!tagsOf("python3 - <<'EOF'\nprint('run git push later')\nEOF").tags.includes('git_push'));

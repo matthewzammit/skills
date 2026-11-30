@@ -14,6 +14,9 @@
  *   10 minutes and no human message falls in between.
  * - When a background subagent hands back inside such a gap, the time up to the hand-back is `agent_wait_min`
  *   (waiting on an agent), not model time.
+ * - A background Agent call opens a wait: from its launch until its own hand-back (the notification names the call)
+ *   or the first later call that reads its result back (names its agent id), whichever comes first. Any part of a
+ *   gap inside an open wait is `agent_wait_min`, not model time. A wait with no end in the window counts nothing.
  * - A call that waits on the person (a question, a plan to approve) or runs over 30 minutes (a permission prompt
  *   left open) is person time: it is left out of tool and wall time and listed apart.
  * - A machine stall is 10 minutes or more in which no call starts or ends in any session, while a quick tool's call
@@ -194,6 +197,45 @@ function prePushHook(checks) {
   return 'none';
 }
 
+/** Milliseconds of [a, b] covered by the union of `spans` ([start, end] pairs). */
+function coveredMs(a, b, spans) {
+  const cut = spans.map(([x, y]) => [Math.max(a, x), Math.min(b, y)]).filter(([x, y]) => y > x).sort((p, q) => p[0] - q[0]);
+  let tot = 0;
+  let end = -Infinity;
+  for (const [x, y] of cut) {
+    if (y <= end) continue;
+    tot += y - Math.max(x, end);
+    end = y;
+  }
+  return tot;
+}
+
+/**
+ * Per session, the [launch result, end] spans in which the main thread waits on a background Agent call. The end is
+ * the agent's own hand-back (a notification that names the launching call; an old notification with no call id
+ * ends every wait open before it), or the first later call that names the agent id, whichever comes first.
+ */
+function backgroundAgentWaits(bySession, events) {
+  const out = new Map();
+  for (const [s, rs] of bySession) {
+    const evs = events.filter((e) => e.session === s).map((e) => ({ ...e, t: ms(e.ts) }));
+    const spans = [];
+    for (const r of rs) {
+      if (!r.bg || !(r.name === 'Agent' || r.name === 'Task') || r.t1 == null) continue;
+      const ends = [];
+      const own = evs.filter((e) => e.t > r.t1 && (e.use_id ? e.use_id === r.id : true));
+      if (own.length) ends.push(Math.min(...own.map((e) => e.t)));
+      if (r.agent_id) {
+        const back = rs.find((x) => x.t0 > r.t1 && `${x.input || ''} ${x.path || ''} ${x.cmd || ''}`.includes(r.agent_id));
+        if (back) ends.push(back.t0);
+      }
+      if (ends.length) spans.push([r.t1, Math.min(...ends)]);
+    }
+    if (spans.length) out.set(s, spans);
+  }
+  return out;
+}
+
 function compute(data, ci, fixes = null, checks = null) {
   const calls = data.calls.map((r) => ({
     ...r, t0: ms(r.ts_use), t1: r.ts_res ? ms(r.ts_res) : null, wait: WAITS_ON_PERSON.has(r.name) || r.tool_s > STALLED_S,
@@ -222,6 +264,7 @@ function compute(data, ci, fixes = null, checks = null) {
     if (!agentBy.has(e.session)) agentBy.set(e.session, []);
     agentBy.get(e.session).push(ms(e.ts));
   }
+  const waitsBy = backgroundAgentWaits(bySession, data.agent_events || []);
 
   // Model time after the calls `pred` picks. When a subagent hand-back lands in a gap, the time up to it is waiting on
   // that agent (agent_wait_min), not model time; only the time after it is the model's.
@@ -239,9 +282,11 @@ function compute(data, ci, fixes = null, checks = null) {
         if (nxt - r.t1 <= 0) continue;
         if (hs.some((h) => r.t1 < h && h <= nxt)) continue;
         const ev = as.filter((a) => r.t1 < a && a <= nxt);
-        const from = ev.length ? Math.max(...ev) : r.t1;
-        if (ev.length) wait += from - r.t1;
-        const gap = nxt - from;
+        const spans = (waitsBy.get(s) || []).slice();
+        if (ev.length) spans.push([r.t1, Math.max(...ev)]);
+        const w = coveredMs(r.t1, nxt, spans);
+        wait += w;
+        const gap = nxt - r.t1 - w;
         if (gap <= 0 || gap > 600000) continue;
         tot += gap;
         n++;

@@ -134,7 +134,12 @@ function addRecord(state, d, folder, file, win) {
     }
   }
   if (!isResult && isAgentNotification(d, content)) {
-    state.agentEvents.push({ session: sid, ts });
+    // The notification names the call that launched the task, so a wait can end at its own agent's hand-back.
+    const txt = textOf(content);
+    const useId = /<tool-use-id>\s*([^<\s]+)\s*<\/tool-use-id>/.exec(txt);
+    const ev = { session: sid, ts };
+    if (useId) ev.use_id = useId[1];
+    state.agentEvents.push(ev);
     return;
   }
   if (!isResult && isHumanMessage(d, content)) {
@@ -143,13 +148,16 @@ function addRecord(state, d, folder, file, win) {
   }
 }
 
+// Claude Code has written run_in_background both as a boolean and as the string "true".
+const isTrue = (v) => v === true || v === 'true';
+
 function useRecord(c, { sid, folder, d, mid }) {
   const inp = c.input || {};
   const name = c.name || '';
   const rec = { id: c.id, session: sid, folder, cwd: d.cwd || null, branch: d.gitBranch || null, msg: mid, name, ts_use: d.timestamp };
   if (name === 'Bash') {
     rec.cmd = redact(short(inp.command || '', 4000));
-    rec.bg = Boolean(inp.run_in_background);
+    rec.bg = isTrue(inp.run_in_background);
     rec.desc = short(inp.description || '', 120);
   } else if (['Read', 'Edit', 'Write', 'MultiEdit', 'NotebookEdit'].includes(name)) {
     rec.path = inp.file_path || inp.notebook_path || null;
@@ -159,6 +167,7 @@ function useRecord(c, { sid, folder, d, mid }) {
     const slim = {};
     for (const [k, v] of Object.entries(inp)) if (!['points', 'points2', 'text', 'content', 'widget_code', 'script'].includes(k)) slim[k] = v;
     rec.input = redact(short(JSON.stringify(slim), 300));
+    if ((name === 'Agent' || name === 'Task') && isTrue(inp.run_in_background)) rec.bg = true;
   }
   return rec;
 }
@@ -356,6 +365,11 @@ function buildCalls(state, cfg) {
       rec.res_tail = r.txt.length > 1200 ? redact(r.txt.slice(-800)) : '';
       rec.is_error = r.isError;
       Object.assign(rec, r.extra);
+      // A background agent's launch result names its id; a later call that names it reads the result back.
+      if (use.bg && (use.name === 'Agent' || use.name === 'Task')) {
+        const id = /agentId:\s*([\w-]+)/.exec(r.txt);
+        if (id) rec.agent_id = id[1];
+      }
     } else {
       Object.assign(rec, { ts_res: null, tool_s: null, res_head: '', res_tail: '', is_error: null });
     }
