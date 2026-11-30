@@ -13,6 +13,19 @@ The person reads the summary; the rest is evidence for a later week.
 - **Already right** keeps what was checked and found fine. **Not checked** keeps what could not be checked and why
   (no billing access, no transcripts for people's own pushes, the machine too busy to time the gate).
 - **Verified:** each of the top five says holds, downgraded or dropped (SKILL.md step 5).
+- **Labels against the last report:** every finding and every proposed fix carries one label, so a reader never
+  takes a known item for one the last run missed.
+  - `new`: not in the last report.
+  - `repeat`: found or proposed before and not done. Say which: not built, or built but not merged or not on the
+    main branch yet, and where it waits (a branch, a pull request). When it waits on something outside the fix (an
+    open pull request, a person's decision), name that wait instead of asking again to build it.
+  - `grew`: found before, and more minutes now. Give the last number and this one.
+  - `back`: built before, and not holding this week (it also goes under "Past fixes").
+
+  Why: a run once listed a fix as new when the run before had found it and chosen to wait, because the same fix was
+  built on another branch and not merged. The reader thought the audit had missed it.
+- **After a partial report:** when the last report read the same window only in part (SKILL.md step 2), the summary
+  says which findings are new only because the data is now complete.
 - **Past fixes:** for each fix built after an earlier report, say whether it holds this week, from the numbers.
 - **Both totals, before and after:** end the summary with total CI time and cost for the week against last week,
   and against the week before the first fix, so the reader sees where all the fixes have got to.
@@ -43,7 +56,7 @@ replaced, so a re-run does not double it. Empty means not measurable that week; 
 | `gate_then_push`, `gate_then_push_min` | Gate commands run by hand in the foreground and followed by a push in the same session within 30 minutes; their minutes. Added later, so a trend file from before has empty cells for older weeks |
 | `qa_inputs`, `qa_wall_min`, `qa_model_min`, `qa_per_input_s` | Taps and clicks; QA time; QA time per input |
 | `check_step_median_s`, `batched_step_share` | Input to screen seen; share of inputs whose look shared the message |
-| `agent_wait_min` | Minutes the main thread waited for a background subagent to hand back. Added later, so a trend file from before has empty cells for older weeks |
+| `agent_wait_min` | Minutes the main thread waited for a background subagent: from a background `Agent` launch to its hand-back or the call that reads its result back, and any gap before a hand-back (references/checks-agent-time.md "Agent wait"). Added later, so a trend file from before has empty cells for older weeks |
 | `until_misses`, `until_miss_min` | Calls that waited with `--until` and whose output says the wait timed out or matched nothing; their minutes. Added later, like `agent_wait_min` |
 | `ci_stuck_queued` | CI runs still queued or in progress more than 6 hours after they were created, at audit time (ids in `ci.txt`). Added later, like `agent_wait_min` |
 | `agent_commits`, `verified_share` | Agent commits in the window; the share with a stamp that says how they were checked (not `none`, not unstamped), 0 to 1. Empty when the repo has no history for the window. Added later, like `agent_wait_min` |

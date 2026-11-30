@@ -295,7 +295,9 @@ Most of it reads git and the repo's files, so it works for any AI agent. The tra
 - **Preview deploy time**: minutes per deploy, and how many a change needed.
 
 **Fixed since:** before it reports, the audit reads the commits after the week that changed workflows or hooks, so
-a problem already fixed is not reported as open. Each report also keeps what was **already right** and what it
+a problem already fixed is not reported as open. **Labels:** each finding and fix says `new`, `repeat`, `grew` or
+`back` against the last report, and a repeat says where its fix waits (a pull request not merged, a decision), so
+a known item never reads as one the last run missed. Each report also keeps what was **already right** and what it
 **could not check**.
 
 ## What it needs

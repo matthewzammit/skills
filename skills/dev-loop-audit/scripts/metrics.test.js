@@ -138,6 +138,31 @@ test('time up to a subagent hand-back is agent wait, not model time', () => {
   assert.strictEqual(none.agent.agent_wait_min, 0);
 });
 
+test('a gap inside a background agent launch counts as agent wait until its hand-back or read-back', () => {
+  // A background Agent call at 0 to 1 s, then calls at 100 and 300 s. Its own hand-back lands at 250 s, inside the
+  // second gap but after another agent's hand-back at 120 s that names a different call.
+  const launch = call(0, 1, { name: 'Agent', bg: true, agent_id: 'a123' });
+  const d = data([launch, call(100, 110), call(300, 310), call(320, 330)]);
+  d.agent_events = [{ session: 'sess-0001', ts: t(120), use_id: 'other' }, { session: 'sess-0001', ts: t(250), use_id: launch.id }];
+  const M = compute(d);
+  // wait: 1 to 100 s (99 s) and 110 to 250 s (140 s); model: 250 to 300 s (50 s) and 310 to 320 s (10 s)
+  assert.strictEqual(M.agent.agent_wait_min, 4); // 239 s
+  assert.strictEqual(M.agent.model_min, 1);
+
+  // No notification: the wait ends at the call that reads the result back by the agent id.
+  const l2 = call(0, 1, { name: 'Agent', bg: true, agent_id: 'b456' });
+  const back = compute(data([l2, call(60, 70), call(130, 131, { name: 'Read', path: '/tmp/tasks/b456.output' }), call(161, 170)]));
+  assert.strictEqual(back.agent.agent_wait_min, 2); // 1 to 60 s and 70 to 130 s
+  assert.strictEqual(back.agent.model_min, 0.5); // 131 to 161 s
+
+  // A foreground Agent call opens no wait, and a background one with no end in the window counts nothing.
+  const fg = compute(data([call(0, 1, { name: 'Agent', agent_id: 'c1' }), call(60, 70)]));
+  assert.strictEqual(fg.agent.agent_wait_min, 0);
+  const open = compute(data([call(0, 1, { name: 'Agent', bg: true, agent_id: 'd1' }), call(60, 70)]));
+  assert.strictEqual(open.agent.agent_wait_min, 0);
+  assert.strictEqual(open.agent.model_min, 1);
+});
+
 test('a call that opens with a heredoc takes the shape of the slow command it chains', () => {
   assert.strictEqual(timeShape("python3 - <<'EOF'\nprint(1)\nEOF\nnpm run validate"), 'npm run validate');
   assert.strictEqual(timeShape("python3 - <<'EOF' && git push origin feat/x\nprint(1)\nEOF"), 'git push origin feat/x');

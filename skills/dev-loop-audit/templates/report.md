@@ -13,11 +13,13 @@ Scripts: dev-loop-audit <version or commit>; <any config or script change since 
 | Verification | <agent commits and verified share; checks re-run until green; fix loops; sleeps added to tests> | |
 | QA (<add-ons>) | <avoidable min (estimated); total wall + model on N inputs; per input> | |
 
-<Two or three sentences: the biggest change and why.>
+<Two or three sentences: the biggest change and why.> <Labels against the last report: N new, N repeat, N grew,
+N back. If the last report read this window in part: which findings are new only because the data is now complete.>
 
 ## Reliability (ranked by minutes)
 
-1. **<Area>, ~<N> min, <measured | estimated>: <what broke>.** <Evidence: ids.> <Cause.>
+1. **`<new | repeat | grew | back>` <Area>, ~<N> min, <measured | estimated>: <what broke>.** <Evidence: ids.> <Cause.>
+   <For repeat, grew or back: the last report's number, and for repeat where its fix waits.>
 
 ## Proof of agent work (ranked by minutes, or by what is left unproven)
 
@@ -60,8 +62,10 @@ Scripts: dev-loop-audit <version or commit>; <any config or script change since 
 
 ## Proposed fixes, ranked by minutes saved per week
 
-1. **<Reliability | Speed>, <area>: <fix>.** <File or doc to change, what to change.> Saves ~<N> min a week
-   (<measured | estimated>). Risk <low | medium | high>. <"Write a plan" if bigger than a day.>
+1. **`<new | repeat | grew | back>` <Reliability | Speed>, <area>: <fix>.** <File or doc to change, what to change.>
+   Saves ~<N> min a week (<measured | estimated>). Risk <low | medium | high>. <"Write a plan" if bigger than a day.>
+   <For a repeat: not built, or built on <branch> / in <pull request> and not merged; what it waits on. A repeat
+   that waits on a pull request or a person is listed, not asked again.>
 
 ## Built
 
