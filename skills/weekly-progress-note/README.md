@@ -19,7 +19,7 @@ Cursor, Codex and other agents.
 
 | You type | What it covers |
 |---|---|
-| `/weekly-progress-note setup` | Once per repo: the default period, where sent notes are kept, and the Monday routine. |
+| `/weekly-progress-note setup` | Once per repo: the default period, where sent notes are kept, and the weekly routine, which it creates for you. |
 | `/weekly-progress-note` | The default period (last week, Monday to Sunday, unless you changed it). |
 | `/weekly-progress-note 7d` | The last 7 days. |
 | `/weekly-progress-note 2026-10-01..2026-10-14` | Any two dates. |
@@ -58,7 +58,8 @@ it was not sure of.
 
 ## The weekly run
 
-Schedule it for Monday morning in the Claude desktop app (Code tab, Scheduled). The prompt and the steps are in
+Setup asks which day and time suit you (Monday 09:00 unless you pick another) and creates the scheduled task for
+you when you say yes, in the Claude desktop app or in the cloud. The prompt and the steps by hand are in
 [templates/weekly-routine.md](templates/weekly-routine.md).
 
 ## Credits

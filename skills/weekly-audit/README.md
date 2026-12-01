@@ -74,8 +74,9 @@ them at any time.
 
 ## The weekly run
 
-Schedule it every Monday in the Claude desktop app (Code tab, Scheduled, "Only on this computer"). The prompt and
-the steps are in [templates/weekly-routine.md](templates/weekly-routine.md).
+Setup asks which day and time suit you (Monday 09:00 unless you pick another) and creates the scheduled task for
+you when you say yes, on your computer in the Claude desktop app or in the cloud. The prompt and the steps by hand
+are in [templates/weekly-routine.md](templates/weekly-routine.md).
 
 ## What it needs
 

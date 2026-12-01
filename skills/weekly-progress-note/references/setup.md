@@ -29,7 +29,8 @@ Ask only what is left, with the question tool if you have one, each with your re
    or `~/.claude/progress-notes/<repo>/` (only on this computer). Next week's note compares with the last one.
 3. **Tickets:** git only (recommended: a ticket closed with no code behind it is rarely news), or closed tickets
    too (show how), when the team tracks work that never touches the repo.
-4. **The weekly run:** schedule it for Monday morning (recommended), or run it by hand.
+4. **The weekly run:** which day and time (recommend Monday 09:00, local time), and where it runs: on this computer
+   (recommended) or in the cloud. Or by hand only.
 
 ## 3. Write the config
 
@@ -50,9 +51,11 @@ Ask only what is left, with the question tool if you have one, each with your re
   "audience": "the whole team, not only engineers",
   "shape": null,
   "save": null,
-  "routine": "weekly, Monday 09:00, this computer"
+  "routine": { "schedule": "Mon 09:00", "where": "this computer", "taskId": "weekly-progress-note-<repo>" }
 }
 ```
+
+`routine` is the weekly task setup created (step 4), or `{ "declined": "YYYY-MM-DD" }`.
 
 `log` is a folder (one file per note) or, with `logIsFile`, one file with the newest note on top. Leave out a key
 the repo has no source for. `audience` sets the words: for a founder or a client, even plainer. `shape` and `save` point to a team's own
@@ -60,6 +63,27 @@ format and logging steps when they have one (`docs/weekly.md#Shape of the note`)
 
 ## 4. The weekly run
 
-If the person chose it, schedule it from [../templates/weekly-routine.md](../templates/weekly-routine.md).
+If the person chose it, create the scheduled task for them, so nobody has to copy a prompt into a form.
 
-Done when: the config exists, and the routine is scheduled if the person asked.
+1. **Fill the prompt** in [../templates/weekly-routine.md](../templates/weekly-routine.md) for this repo. A run
+   starts with no memory of this session, so the prompt names everything: the repo's absolute path, the main branch,
+   the log of sent notes, the draft file.
+2. **Turn the day and time into cron**, in local time: Monday 09:00 is `0 9 * * 1`, Thursday 08:30 is `30 8 * * 4`.
+3. **Look for one already there**: on this computer `list_scheduled_tasks`, in the cloud the `schedule` skill's list.
+   If a `weekly-progress-note-<repo>` task exists, update it instead of adding a second.
+4. **Confirm in one message**: the day and time, where it runs, the task name, and that
+   it drafts the note and never posts it.
+   Create it only on the person's clear yes in chat; a permission prompt may not appear.
+5. **Create it**:
+   - **On this computer:** `create_scheduled_task` with the task id `weekly-progress-note-<repo>`, the title
+     "Weekly progress note, <repo>", the cron line and the filled prompt. Tell the person it runs while the Claude desktop
+     app is open, and a missed run starts on the next launch.
+   - **In the cloud:** the `schedule` skill with the same prompt and cron line. The note needs only git and `gh`, but a
+     cloud run loads no installed skills (commit this skill to the repo's `.claude/skills/` first) and cannot read a
+     log kept outside the repo.
+   - **Neither tool in this session:** give the person the manual steps from the template, with the prompt filled in.
+6. **Offer one test run now** (`run_scheduled_task`, or "Run now" on the task's page).
+7. **Write the outcome in the config's `routine`**: `{ "schedule": "Mon 09:00", "where": "this computer",
+   "taskId": "weekly-progress-note-<repo>" }`, or `{ "declined": "YYYY-MM-DD" }` when the person said not now.
+
+Done when: the task is created and the config names it, or the config says it was declined.

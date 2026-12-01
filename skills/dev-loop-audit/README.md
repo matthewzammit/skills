@@ -30,7 +30,7 @@ Cursor, Codex and other agents.
 
 | You type | When | What happens |
 |---|---|---|
-| `/dev-loop-audit setup` | Once per repo | Looks at your CI, hooks and transcripts, asks where records go, how you file tickets, and whether to schedule it. |
+| `/dev-loop-audit setup` | Once per repo | Looks at your CI, hooks and transcripts, asks where records go, how you file tickets, and which day to run it weekly, then creates that schedule for you. |
 | `/dev-loop-audit` | Any time, or weekly | Audits last week (Monday to Monday). Or `/dev-loop-audit last 7 days`, or two dates. |
 
 When installed as a Claude Code plugin, the command is `/matthewzammit-skills:dev-loop-audit`. It also starts when you ask
@@ -310,8 +310,9 @@ a known item never reads as one the last run missed. Each report also keeps what
 
 ## The weekly run
 
-Schedule it every Monday in the Claude desktop app (Code tab, Scheduled, "Only on this computer"). The prompt and
-the steps are in [templates/weekly-routine.md](templates/weekly-routine.md).
+Setup asks which day and time suit you (Monday 09:00 unless you pick another) and creates the scheduled task for
+you when you say yes, on your computer in the Claude desktop app, where your transcripts are. The prompt and the
+steps by hand are in [templates/weekly-routine.md](templates/weekly-routine.md).
 
 ## Privacy
 

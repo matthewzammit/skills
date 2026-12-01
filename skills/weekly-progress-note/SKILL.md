@@ -25,6 +25,10 @@ sent notes lives, which sources exist, and whether to schedule it. Stop there if
 
 Done when: a config exists.
 
+**No weekly run yet:** when a run started by hand finds a config whose `routine` has no `taskId` and no `declined`
+date (an older config holds only text there), recommend the weekly run in one line at the end and, if the person
+agrees, create it ([references/setup.md](references/setup.md) step 4).
+
 ## 2. Period
 
 Run `date` first. All dates are local, and a period always runs from 00:00 on its first day to 00:00 on the day

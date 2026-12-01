@@ -36,6 +36,10 @@ and how tickets are filed, and offers the weekly schedule. Stop there if the arg
 
 Done when: a config exists, and the person has seen which review skills fit the repo and which are installed.
 
+**No weekly run yet:** when a run started by hand finds a config whose `routine` has no `taskId` and no `declined`
+date (an older config holds only text there), recommend the weekly run in one line at the end and, if the person
+agrees, create it ([references/setup.md](references/setup.md) step 4).
+
 ## 2. Scope
 
 Run `date` and `git fetch` first, and work from `origin/<main branch>`, never a local branch that may be ahead or
