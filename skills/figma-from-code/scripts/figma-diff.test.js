@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const cfg = require('./figma-sync.config.example.js');
 const path = require('node:path');
-const { sectionsFor, sectionsForFiles, routesWithoutSection, parseSyncRecord, allSections, locate } = require('./figma-diff.js');
+const { countUiFiles, sectionsFor, sectionsForFiles, routesWithoutSection, parseSyncRecord, allSections, locate } = require('./figma-diff.js');
 
 test('maps a screen to the section that draws it', () => {
   assert.deepStrictEqual(sectionsFor('src/app/(auth)/login.tsx', cfg), ['Sign in']);
@@ -82,4 +82,10 @@ test('locate: a --config outside the repo keeps its record beside it (a read-onl
   const { configPath, recordPath } = locate('../tracker/figma-sync.web.config.js', { record: 'figma-sync.web.json' }, where);
   assert.strictEqual(configPath, path.resolve('/work/tracker/figma-sync.web.config.js'));
   assert.strictEqual(recordPath, path.resolve('/work/tracker/figma-sync.web.json'));
+});
+
+test('countUiFiles: zero when uiFile does not fit the repo (a Swift app with the default pattern)', () => {
+  const swift = ['App/HomeView.swift', 'App/Theme.swift', 'README.md'];
+  assert.strictEqual(countUiFiles(swift, { uiPaths: ['App'] }), 0);
+  assert.strictEqual(countUiFiles(swift, { uiPaths: ['App'], uiFile: /\.swift$/ }), 2);
 });

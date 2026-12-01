@@ -16,9 +16,9 @@ these rules on each mirror's own pages.
    their own mode. No section and no inner layer sets one, except an instance of a component variant that fixes its
    theme by design. List violations.
 4. **No helper layers:** no layer whose name starts with `__` on any mirror page.
-5. **No font stand-in left:** if a brand font failed the Figma tool's font check, no text on the mirror pages uses
-   Inter. Count and name up to
-   10.
+5. **No font stand-in left:** if a brand font failed the Figma tool's font check, no text style named as a stand-in
+   (`Type/<name>`) uses Inter, and, when the product itself never uses Inter, no text on the mirror pages does either.
+   Count and name up to 10.
 6. **No overlaps:** no two top-level rows or columns, and no two sections inside one, overlap on a screens page.
 7. **Nothing at the origin:** no top-level node at (0, 0) except the Contents frame, or the page's first row if that
    is the layout. Nothing past about 60,000 px from the origin.

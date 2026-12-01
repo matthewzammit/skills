@@ -60,6 +60,18 @@ function isUiFile(file, c) {
 }
 
 /**
+ * How many tracked files count as UI. Zero means `uiFile` or `uiPaths` does not fit this repo (a Swift app with the
+ * default `.tsx` pattern), and every diff would wrongly say Figma is up to date.
+ * @param {string[]} files every tracked, repo-relative path
+ * @param {object} cfg the config
+ * @returns {number}
+ */
+function countUiFiles(files, cfg) {
+  const c = withDefaults(cfg);
+  return files.filter((f) => isUiFile(f, c)).length;
+}
+
+/**
  * Group changed files by the Figma section that draws them.
  * @param {string[]} files repo-relative paths (non-UI files are skipped)
  * @param {object} cfg the config
@@ -182,6 +194,10 @@ function main() {
   const range = `${record.lastSyncedCommit}..${toSha}`;
 
   const spec = cfg.uiPaths.length ? ['--', ...cfg.uiPaths] : [];
+  const tracked = lines('-c', 'core.quotepath=off', 'ls-tree', '-r', '--name-only', toSha, ...spec);
+  if (!countUiFiles(tracked, cfg)) {
+    fail(`no file under uiPaths matches uiFile (${cfg.uiFile}) at ${toSha.slice(0, 8)}. Set both in ${CONFIG_NAME} for this repo's language, or every check would say Figma is up to date.`);
+  }
   const changed = lines('-c', 'core.quotepath=off', 'diff', '--name-only', range, ...spec);
   const { sections, unmapped } = sectionsForFiles(changed, cfg);
   let routes = [];
@@ -220,7 +236,7 @@ function main() {
   }
 }
 
-module.exports = { sectionsFor, sectionsForFiles, routesWithoutSection, parseSyncRecord, allSections, withDefaults, locate };
+module.exports = { countUiFiles, sectionsFor, sectionsForFiles, routesWithoutSection, parseSyncRecord, allSections, withDefaults, locate };
 
 if (require.main === module) {
   try { main(); } catch (e) { fail(String(e.message || e).split('\n')[0]); }

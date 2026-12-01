@@ -73,7 +73,8 @@ before anything else is drawn.
 
 1. **Find every font family** the product uses: the theme and token files, CSS `@font-face` and `font-family`, a
    Tailwind config, `next/font`, native font files (`.ttf`, `.otf`) and the app config that loads them. Note each family
-   and its weights or styles. Icon fonts count too.
+   and its weights or styles. Icon fonts count too. Where the code sets no font, the platform's default font is the one
+   people see (SF Pro on iOS and macOS, Roboto on Android, the browser's default stack on the web): test it too.
 2. **Test each one** in `use_figma`: `await figma.loadFontAsync({ family, style })` for every style the code uses.
 3. **For each font that fails**, tell the person plainly, in one message, what they need and why:
    - the font installed on their computer;
@@ -137,7 +138,8 @@ Done when: the person has approved the map, the page plan and the batch order.
 - **One batch at a time, one writer per file.** Never run two agents against one Figma file.
 - **Each batch gets a brief** ([templates/batch-brief.md](../templates/batch-brief.md)) and **a progress file**
   ([templates/progress-file.md](../templates/progress-file.md)). The build agent gets the brief as its first prompt, not
-  the chat history. Paste [scripts/prelude.js](../scripts/prelude.js) into its scripts.
+  the chat history. Paste [scripts/prelude.js](../scripts/prelude.js) into its scripts. Its frame helpers draw a
+  phone screen; for a web screen, make the frame at the breakpoint width and let its height follow the content.
 - **Permissions go in the first prompt.** A helper (a batch or a walk) ignores permissions relayed mid-run, so quote
   the person's own words granting any test-account action in its first prompt.
 - **Batch size**: 80 to 150 frames. Bigger batches time out or lose track.

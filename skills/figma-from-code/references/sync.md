@@ -17,7 +17,10 @@ of its own.
 ## 1. Find the code gaps
 
 1. `git fetch`, then from the repo root: `node <the repo's figma-diff.js> --to origin/<main branch>` (add `--json` for
-   the routine). For a PR, keep only the files in `gh pr diff <n> --name-only`; for a branch, use `--to origin/<branch>`.
+   the routine). For a PR, keep only the files it changes (`git diff --name-only origin/<main branch>...<its head>`,
+   which works on any code host). Find its head with the host's CLI (`gh`, `glab`) or by fetching its ref
+   (`refs/pull/<n>/head` on GitHub, `refs/merge-requests/<n>/head` on GitLab), which also covers a pull request from a
+   fork; or ask. For a branch, use `--to origin/<branch>`.
    **Read-only product:** refresh the snapshot first, the way setup recorded (a `git fetch`, or the archive for the
    latest commit committed into the snapshot repo), then run the diff from inside the snapshot with
    `--config <the record repo's config>` (drop `--to` for a snapshot repo). If the refresh fails on access (an expired

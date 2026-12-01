@@ -44,12 +44,14 @@ Every rule here came from a mistake in a real build. Paste this file into each b
 - Reuse before you build: list every component on the design system page first.
 - Every icon is **one vector named "Vector"**, so a colour override survives an icon swap. Name icon components after
   the code's icon names, so people can search one name in both places. Take the SVGs from the icon package at the
-  version the code uses (for example `lucide-static` for lucide). Swapping an icon to itself resets its colour: skip
+  version the code uses (for example `lucide-static` for lucide). Native icons have no such package: export SF
+  Symbols with Apple's SF Symbols app, and convert Android vector drawables to SVG; where neither can be had, draw a
+  stand-in, name it after the code's icon, and list it. Swapping an icon to itself resets its colour: skip
   the swap when it is already right.
 - Variants where the code has states; properties where they help. Text properties share one default across variants,
   so set real text on each instance.
 - Each component has a description: its source file and one line on when to use it. No double quotes in descriptions.
-- Group components by one rule. Ours: building blocks by type (actions, inputs, status, lists, cards, navigation,
+- Group components by one rule. A rule that works: building blocks by type (actions, inputs, status, lists, cards, navigation,
   brand); a component used in only one area goes in that area's group. Count instances to decide.
 - Each component sits on a card: the main component in a Light panel (edit it there), live instances in a Dark panel.
 - A component that shows a value (a progress bar, a meter) gets a free width or a numeric property, not stepped
@@ -67,7 +69,7 @@ Every rule here came from a mistake in a real build. Paste this file into each b
 - Inside a page: sections 200 apart. Inside a section: one row per screen, then each state to the right. A notes
   column at the right of each section: the flow, the states drawn, motion and haptics, what is not drawn and why.
 - A Contents frame at 0, 0 on each page, linking every row and section.
-- **Page look:** sections fill with a neutral grey Figma-only variable, shared across products, never white or tinted,
+- **Page look:** sections fill with a neutral grey Figma-only variable, the same on every mirror page, never white or tinted,
   so light frames stand out. Notes are cream cards, from a variable. Captions and notes wrap at a fixed width (520 px):
   one or two plain sentences; class and token detail goes in the component description.
 - Name every frame clearly: "Contacts / Empty". No layers named "Frame 123".

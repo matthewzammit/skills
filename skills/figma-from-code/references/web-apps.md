@@ -2,8 +2,9 @@
 
 Everything in [build.md](build.md) still applies. These parts differ for a web app.
 
-- **A pixel capture helps.** The Figma plugin's `generate_figma_design` tool captures a running web page into the file
-  as a picture with its real spacing and images. Load `figma-generate-design` first; it says how. Use the capture only
+- **A pixel capture helps.** The Figma plugin's web capture tool (named `generate_figma_design` when this was
+  written; tool names change between versions) captures a running web page into the file as a picture with its real
+  spacing and images. Load `figma-generate-design` first: it names the current tool and says how. Use the capture only
   as a **reference**: build the real screen beside it from variables and components with `use_figma`, match it, copy
   any image fills across (logos and photos without uploading), then **delete the capture**. A screen that is only a
   captured picture is not finished: designers cannot edit it. If the capture cannot reach a local server, build from
