@@ -100,6 +100,12 @@ Done when: the drift check is created or found and the record names it, or the r
 
 ## 5. Write it down
 
+The guide is where the runs' facts live; the scheduled task's prompt only points to it. A fact kept only in a
+prompt is lost when the task is recreated, and nobody else can read it. So put in the guide everything a run needs
+that is particular to this repo: the Figma file and its page, collection and mode ids, any exception to the file
+rules, how tickets are filed (the commands, the fields, the names), what to renew when access fails, and each lesson a
+run learns. When a run learns something, it goes in the guide, not the prompt.
+
 A short guide in the record repo's docs: where the Figma pages are, where the build notes (the registry of Figma ids,
 the map) live, where the product snapshot lives and how it refreshes, which fonts need the Chrome swap, when and where the weekly check runs, how the pages stay in step, and the rule for designers (the mirror shows
 the product as shipped; comment freely; try ideas on a Proposals page; an idea reaches the mirror only after it ships
