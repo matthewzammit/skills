@@ -71,12 +71,16 @@ the commit and the date. For a read-only product, add `--config`; for a snapshot
   sync.
 - **Weekly:** if the person chose it, create the drift check for them, so nobody has to copy a prompt into a form.
 
-1. **Fill the prompt** in [../templates/drift-check-routine.md](../templates/drift-check-routine.md) for this repo.
+1. **Find a task already there, under any name.** List the tasks (on this computer `list_scheduled_tasks`, in the
+   cloud the `schedule` skill's list) and read each one's prompt. A task is this one when the sync record's
+   `weeklyCheck` names it, or when it runs this skill (or `figma-sync`, its old name) and its prompt names this repo
+   (its path or its name). When one exists, show it (its name, schedule and where it runs) and recommend keeping it
+   as it is: skip to step 7 and record its id. Change its schedule or prompt only when the person asks, with
+   `update_scheduled_task`. Never add a second.
+2. **Fill the prompt** in [../templates/drift-check-routine.md](../templates/drift-check-routine.md) for this repo.
    A run starts with no memory of this session, so the prompt names everything: the repo's absolute path, the main
    branch, the Figma URL, where the record lives, the ticket tool.
-2. **Turn the day and time into cron**, in local time: Monday 10:00 is `0 10 * * 1`, Thursday 09:30 is `30 9 * * 4`.
-3. **Look for one already there**: on this computer `list_scheduled_tasks`, in the cloud the `schedule` skill's list.
-   If a `figma-drift-<repo>` task exists, update it instead of adding a second.
+3. **Turn the day and time into cron**, in local time: Monday 10:00 is `0 10 * * 1`, Thursday 09:30 is `30 9 * * 4`.
 4. **Confirm in one message**: the day and time, where it runs, the task name, and that it changes nothing until the
    person picks. Create it only on their clear yes in chat; a permission prompt may not appear.
 5. **Create it**:
@@ -89,10 +93,10 @@ the commit and the date. For a read-only product, add `--config`; for a snapshot
    - **Neither tool in this session:** give the person the manual steps from the template, with the prompt filled in.
 6. **Offer one test run now** (`run_scheduled_task`, or "Run now" on the task's page).
 7. **Write the outcome in the sync record** as `weeklyCheck`, on the setup branch:
-   `{ "schedule": "Mon 10:00", "where": "this computer", "taskId": "figma-drift-<repo>" }`, or
+   `{ "schedule": "Mon 10:00", "where": "this computer", "taskId": "<its id>" }`, or
    `{ "declined": "YYYY-MM-DD" }` when the person said not now. `--mark` keeps this field.
 
-Done when: the drift check is created and the record names it, or the record says it was declined.
+Done when: the drift check is created or found and the record names it, or the record says it was declined.
 
 ## 5. Write it down
 

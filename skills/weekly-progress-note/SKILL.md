@@ -26,8 +26,9 @@ sent notes lives, which sources exist, and whether to schedule it. Stop there if
 Done when: a config exists.
 
 **No weekly run yet:** when a run started by hand finds a config whose `routine` has no `taskId` and no `declined`
-date (an older config holds only text there), recommend the weekly run in one line at the end and, if the person
-agrees, create it ([references/setup.md](references/setup.md) step 4).
+date (an older config holds only text there), look for an existing task first
+([references/setup.md](references/setup.md) step 4, item 1). If one exists, offer only to record its id in the
+config. If none does, recommend the weekly run in one line at the end and, if the person agrees, create it.
 
 ## 2. Period
 
