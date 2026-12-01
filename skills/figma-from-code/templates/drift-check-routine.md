@@ -34,7 +34,8 @@ Run the weekly Figma drift check for <product>: use the figma-from-code skill wi
   first (<git fetch, or the archive for the latest commit>), then diff it with --config <config path>.>
 - Read-only until I pick: do not edit the Figma file, change code, commit or push in steps 1 to 3.
 - Write the record to <~/.claude/figma-drift/YYYY-MM-DD.md> (use the real date): the range checked, each check with
-  its result, and the numbered plan.
+  its result, and the numbered plan. <In the cloud nothing outside the repo is kept: put the record in the ticket
+  parent or the reply instead.>
 - <If we use a ticket tool: create this run's parent first, named "Figma drift check, YYYY-MM-DD", then one ticket
   per numbered item under it, with <how we file>. Never reuse a previous week's parent or a standing one.>
 - <If the repo mirrors two products (an app and its web version): check both records, one list, one parent, each
@@ -54,4 +55,4 @@ read it and the next task finds it.
 
 - Run it now from the scheduled task's page ("Run now").
 - Pause it by turning the task off.
-- Dry run the code side by hand: `node scripts/figma-diff.js --to origin/main`.
+- Dry run the code side by hand: `node scripts/figma-diff.js --to origin/<main branch>`.

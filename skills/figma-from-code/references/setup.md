@@ -24,17 +24,21 @@ main branch name. Say in two lines what you found. Then ask only what is left, w
 
 Then run the font check: every font family the code uses, each style tested with `figma.loadFontAsync` in
 `use_figma`. For each one that fails, tell the person what they need before any redraw
-([font-problem.md](font-problem.md)): the font installed, the Claude in Chrome extension with their OK to use a Figma
-tab, and Figma signed in in that Chrome. Write the result in the repo's Figma guide (step 5).
+([font-problem.md](font-problem.md)): the font installed, and either the Claude in Chrome extension with their OK to
+use a Figma tab and Figma signed in in that Chrome, or the font swap plugin run from the Figma desktop app. Write the result in the repo's Figma guide (step 5).
 
 Done when: every question is answered and the font check has a result.
 
 ## 2. The diff script
 
-1. Copy `${CLAUDE_SKILL_DIR}/scripts/figma-diff.js` into the record repo's scripts folder (for example
-   `scripts/figma-diff.js`). It needs only Node 18 or newer.
-2. Copy `${CLAUDE_SKILL_DIR}/scripts/figma-sync.config.example.js` to the record repo's root as
+1. Copy this skill's [scripts/figma-diff.js](../scripts/figma-diff.js) into the record repo's scripts folder (for example
+   `scripts/figma-diff.js`). It needs only git and Node 18 or newer on the computer that runs the check, so it works
+   for an app in any language (Swift, Kotlin, Flutter): the app itself never loads it. Its example config lists
+   screen patterns for common stacks.
+2. Copy [scripts/figma-sync.config.example.js](../scripts/figma-sync.config.example.js) to the record repo's root as
    `figma-sync.config.js`, and fill it from the code and the Figma file you read:
+   - `uiFile`: a regex for the UI files in this repo's language (`.tsx` by default; the example lists others). The
+     diff stops with a message when no file under `uiPaths` matches it.
    - `uiPaths`: the folders that hold screens, components and tokens (plain folders, not globs).
    - `routeFiles`: how to list screen files, so a new screen with no Figma section is caught.
    - `ignore`: developer labs, tests, layout files.
@@ -52,7 +56,7 @@ Done when: every question is answered and the font check has a result.
    repo. Every screen file should map to a section or be ignored on purpose. Fix the rules until "screens with no
    Figma section" lists only screens Figma really lacks; those become the first gaps.
 4. If the record repo has a test runner, add a test for the config's rules (the shape is in
-   `${CLAUDE_SKILL_DIR}/scripts/figma-diff.test.js`; run it with `node --test path/to/*.test.js`).
+   [scripts/figma-diff.test.js](../scripts/figma-diff.test.js); run it with `node --test path/to/*.test.js`).
 5. Add a package script if the repo uses them: `"figma:diff": "node scripts/figma-diff.js"`.
 
 **A snapshot with no git history** (an archive per commit): keep it in a local folder that is its own git repo. Each
@@ -91,6 +95,10 @@ the commit and the date. For a read-only product, add `--config`; for a snapshot
      loads no installed skills, so this skill must be committed to the repo's `.claude/skills/` first. It cannot use
      the person's Chrome, so it reports a font swap but cannot do it.
    - **Neither tool in this session:** give the person the manual steps from the template, with the prompt filled in.
+     Without any Claude scheduler, any scheduler they already use (cron, a CI job) can run the code side every week
+     (`node scripts/figma-diff.js --to origin/<main branch> --json`) and file a ticket in the team's tool when it lists
+     anything; the
+     Figma checks and the redraw then run when the person starts this skill with `check`.
 6. **Offer one test run now** (`run_scheduled_task`, or "Run now" on the task's page).
 7. **Write the outcome in the sync record** as `weeklyCheck`, on the setup branch:
    `{ "schedule": "Mon 10:00", "where": "this computer", "taskId": "<its id>" }`, or
@@ -100,11 +108,12 @@ Done when: the drift check is created or found and the record names it, or the r
 
 ## 5. Write it down
 
-The guide is where the runs' facts live; the scheduled task's prompt only points to it. A fact kept only in a
-prompt is lost when the task is recreated, and nobody else can read it. So put in the guide everything a run needs
-that is particular to this repo: the Figma file and its page, collection and mode ids, any exception to the file
-rules, how tickets are filed (the commands, the fields, the names), what to renew when access fails, and each lesson a
-run learns. When a run learns something, it goes in the guide, not the prompt.
+Write the guide where the repo keeps its docs (`docs/figma.md` when it has no convention), and put its path in the
+config as `guide`, so every later run finds it. The guide is where the runs' facts live; the scheduled task's prompt
+only points to it. A fact kept only in a prompt is lost when the task is recreated, and nobody else can read it. So
+put in the guide everything a run needs that is particular to this repo: the Figma file and its page, collection and
+mode ids, any exception to the file rules, how tickets are filed (the commands, the fields, the names), what to renew
+when access fails, and each lesson a run learns. When a run learns something, it goes in the guide, not the prompt.
 
 A short guide in the record repo's docs: where the Figma pages are, where the build notes (the registry of Figma ids,
 the map) live, where the product snapshot lives and how it refreshes, which fonts need the Chrome swap, when and where the weekly check runs, how the pages stay in step, and the rule for designers (the mirror shows

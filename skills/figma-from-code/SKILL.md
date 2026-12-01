@@ -15,7 +15,8 @@ can answer. Ask the rest together.
 ## Pick the mode
 
 Take the mode from `$ARGUMENTS`. With no argument, look for the **sync record**: `figma-sync.json` beside
-`figma-sync.config.js`, in this repo or in the record repo its Figma guide names (for a read-only product).
+`figma-sync.config.js`, in this repo, or for a read-only product in the record repo the person names. The config's
+`guide` holds the path of the repo's Figma guide, where everything particular to this repo lives.
 
 | Argument | Or with no argument, when | Mode | Follow |
 |---|---|---|---|

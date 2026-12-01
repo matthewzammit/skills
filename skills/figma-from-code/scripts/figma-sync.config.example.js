@@ -9,17 +9,29 @@ module.exports = {
   // Created by `figma-diff.js --mark`.
   record: 'figma-sync.json',
 
+  // The repo's Figma guide: the file ids, how tickets are filed, and every rule particular to this repo.
+  // Each run reads it first. Setup writes it (references/setup.md step 5).
+  guide: 'docs/figma.md',
+
   // Git pathspecs (plain folders) to diff. Anything outside them is never reported.
   uiPaths: ['src/app', 'src/features', 'src/components', 'src/theme'],
 
   // How to list screens: a git pathspec to list files under, and a regex that marks a file as a screen.
   // Expo Router: every .tsx under src/app is a screen. Next.js app router: use /(^|\/)page\.tsx$/ instead.
+  // Other stacks, as a start (match your own naming):
+  //   SvelteKit   pathspec 'src/routes'   screen /\+page\.svelte$/
+  //   Nuxt or Vue pathspec 'pages'        screen /\.vue$/
+  //   SwiftUI     pathspec 'App'          screen /(Screen|View)\.swift$/   (only the views a person navigates to)
+  //   Compose     pathspec 'app/src/main' screen /Screen\.kt$/
+  //   Flutter     pathspec 'lib'          screen /_(screen|page)\.dart$/
   routeFiles: {
     pathspec: 'src/app',
     screen: /^src\/app\/.*\.tsx$/,
   },
 
   // Which file extensions count as UI. Other changed files (docs, json, images) are skipped.
+  // For other stacks: /\.(svelte|vue|ts)$/, /\.swift$/, /\.kt$/, /\.dart$/, and add asset catalogues or theme
+  // files (colour sets, XML resources) when they hold your tokens.
   uiFile: /\.(tsx?|jsx?)$/,
 
   // Files that are never synced and never reported: labs, tests, layouts, API routes.

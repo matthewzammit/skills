@@ -8,17 +8,25 @@
 //   repeats harmlessly on each call (swapped styles are skipped), and the text-layer pass takes an optional page argument (default: the current page),
 //   for example `await toBrand(figma.root.children[2])`.
 // - Keep long results on `window` and read them in a later call: `window.swapLog`.
-// - Paste the file once per tab (a second paste fails on the repeated const names). Edit the three constants first. Run only where the brand font is available, or it stops with a message.
+// - Paste the file once per tab (a second paste fails on the repeated const names). Edit the constants first. Run only where the brand font is available, or it stops with a message.
 
 const BRAND_FAMILY = 'Your Brand Font';
 const TO_BRAND = { 'Regular': 'Regular', 'Medium': 'Medium', 'Semi Bold': 'Semi Bold', 'Bold': 'Bold' };
 const TO_INTER = { 'Regular': 'Regular', 'Medium': 'Medium', 'Semi Bold': 'Semi Bold', 'Bold': 'Bold' };
 
+// Only text styles whose name starts with this are swapped: the stand-in styles the build made (Type/<name>).
+// An app that really uses Inter keeps its own Inter styles untouched. '' swaps every style in the font.
+const STYLE_PREFIX = 'Type/';
+
+// Stray text layers (in the font, on no text style) are swapped too. Set false when the app itself uses Inter:
+// those layers are then real Inter text, so list them and fix them by hand.
+const SWAP_LAYERS = true;
+
 async function swapStyles(from, to, map) {
   const fallback = Object.values(map)[0];
   let styles = 0;
   for (const st of await figma.getLocalTextStylesAsync()) {
-    if (st.fontName.family !== from) continue;
+    if (st.fontName.family !== from || !st.name.startsWith(STYLE_PREFIX)) continue;
     await figma.loadFontAsync(st.fontName);
     st.fontName = { family: to, style: map[st.fontName.style] || fallback };
     styles++;
@@ -52,7 +60,7 @@ async function swap(from, to, map, page) {
     return `${to} could not be loaded. Wait 30 seconds after the file opens, and run this where the font is installed.`;
   }
   const styles = await swapStyles(from, to, map);
-  const { layers, runs } = await swapLayers(from, to, map, page);
+  const { layers, runs } = SWAP_LAYERS ? await swapLayers(from, to, map, page) : { layers: 0, runs: 0 };
   const msg = `Done: ${styles} text styles, ${layers} text layers (${runs} runs) on "${(page || figma.currentPage).name}" now use ${to}.`;
   (window.swapLog = window.swapLog || []).push(msg);
   return msg;
