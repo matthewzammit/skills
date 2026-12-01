@@ -68,5 +68,6 @@ Done when: every picked gap is drawn and reviewed, and no text is left in the st
 
 Report: what changed in Figma, what was up to date or not a gap, and whether the sync is marked.
 
-**No weekly check yet:** when this was a run by hand and the record has no `weeklyCheck`, recommend one in a line and,
-if the person agrees, create it ([setup.md](setup.md) step 4). A `declined` date means they said no: leave it.
+**No weekly check yet:** when this was a run by hand and the record has no `weeklyCheck`, look for an existing task
+first ([setup.md](setup.md) step 4, item 1). If one exists, offer only to record its id in the record. If none does,
+recommend one in a line and, if the person agrees, create it. A `declined` date means they said no: leave it.
