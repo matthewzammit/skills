@@ -50,8 +50,8 @@ transcripts; say so under "Not checked".
 6. **One after another:** lint and typecheck each use about one core, and a test runner set to half the cores leaves
    the rest free. When the hook runs them in a row, propose running them beside the tests, so the push takes as long
    as its slowest step. The failing step must still be named on the last line.
-7. **What lint spends its time on:** when lint is a top step, profile it once (`TIMING=20 npx eslint <src> --no-cache`).
-   One or two rules are often most of it. A rule the typechecker already enforces can go (in TypeScript:
+7. **What lint spends its time on:** when lint is a top step, profile it once (`TIMING=20 npx eslint <src> --no-cache`
+   for ESLint; another linter has its own timing or profile flag). One or two rules are often most of it. A rule the typechecker already enforces can go (in TypeScript:
    `import/namespace`, `import/named`, `import/default`); a rule that catches real bugs stays, however slow.
 8. **A faster tool shipped:** when a check is a top step, look for a faster successor or major version (TypeScript 7,
    Oxlint or Biome for ESLint, Vitest with `isolate: false` for a suite that reloads the app per file, Bun's

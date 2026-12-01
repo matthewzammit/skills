@@ -29,10 +29,11 @@ it, and report the out-of-date line as a docs finding.
 ## 1. Setup (first run, or `setup`)
 
 The config is `.weekly-audit/config.json` in the repo or `~/.claude/weekly-audit/<repo>/config.json` (`<repo>` is
-the repo's name on GitHub, not its folder name), wherever
-the records go. If there is none, or `$ARGUMENTS` is `setup`, follow [references/setup.md](references/setup.md). It
-recommends review skills from [references/review-skills.md](references/review-skills.md), asks where records go
-and how tickets are filed, and offers the weekly schedule. Stop there if the argument was `setup`.
+the repo's name on its code host, the last part of the remote's path, or the folder name when there is no remote),
+wherever the records go. If there is none, or `$ARGUMENTS` is `setup`, follow
+[references/setup.md](references/setup.md). It recommends review skills from
+[references/review-skills.md](references/review-skills.md), asks where records go and how tickets are filed,
+and offers the weekly schedule. Stop there if the argument was `setup`.
 
 Done when: a config exists, and the person has seen which review skills fit the repo and which are installed.
 
@@ -70,7 +71,9 @@ the reasoning and a grade. Without an agent tool, apply the skills one after ano
 
 At the same time, run the checks in [references/built-in-checklist.md](references/built-in-checklist.md) that
 always run, including the docs checks: `node <this skill>/scripts/doc-facts.js` lists the broken links, paths and scripts in
-all docs, and `node <this skill>/scripts/pick-docs.js --records <records> --range <start>..<end>` names the docs no
+all docs (scripts only for npm, pnpm and yarn, against the nearest `package.json` above each doc; a `make`, `just`,
+`cargo`, `poetry`, `bun` or `gradle` command in a doc goes under the record's "Not checked"), and
+`node <this skill>/scripts/pick-docs.js --records <records> --range <start>..<end>` names the docs no
 change touched that are due a full re-read (the config's `docsRotation`). With no review skills installed, run its whole checklist instead, and say in the record that it is thin.
 Add the repo's own extra checks from the config's `extraChecks`, if any.
 
@@ -115,8 +118,9 @@ Write the record to `<records>/<YYYY-MM-DD>.md` from [templates/record.md](templ
 [references/record.md](references/record.md), with an `End commit:` line. A clean week still gets a one-line
 record with its end commit, so the next scope starts in the right place.
 
-If the config files tickets, follow its `tickets.how` exactly (its naming, its commands, its carry-over). Where it
-is silent:
+If the config files tickets, follow its `tickets.how` exactly (its naming, its commands, its carry-over). A
+"group" below is whatever the config's `tickets.group` names in that tool (a milestone, a project, an epic, a
+label). If it names none, file without a group and say so in the record. Where `tickets.how` is silent:
 
 1. **Carry over first.** Move the last run's open tickets into this run's group, close the old group, and name
    what moved in the record.

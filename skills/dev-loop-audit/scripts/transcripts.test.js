@@ -172,6 +172,24 @@ test('a background Agent call keeps its agent id, and its hand-back names the ca
   assert.strictEqual(state.agentEvents[0].use_id, 'toolu_A');
 });
 
+test('check commands are tagged across stacks, not only npm', () => {
+  const kind = (cmd) => tagsOf(cmd, {}).tags.filter((t) => ['typecheck', 'lint', 'test', 'install'].includes(t));
+  for (const cmd of ['pnpm test', 'yarn test', 'bun run test', 'bun test', 'make test', 'make check', './gradlew test',
+    './gradlew :app:testDebugUnitTest', './gradlew check', 'mvn -q verify', './mvnw test', 'dotnet test', 'swift test',
+    'xcodebuild -scheme App -destination "platform=iOS Simulator,name=X" test', 'flutter test', 'cargo test', 'go test ./...',
+    'pytest -q', 'tox -e py312', 'bundle exec rspec', 'vendor/bin/phpunit', 'npm test']) {
+    assert.deepStrictEqual(kind(cmd), ['test'], cmd);
+  }
+  for (const cmd of ['pnpm lint', 'yarn run lint', 'bun run lint', 'make lint', 'cargo clippy', 'go vet ./...', 'ruff check .', './gradlew lint']) {
+    assert.deepStrictEqual(kind(cmd), ['lint'], cmd);
+  }
+  for (const cmd of ['pnpm typecheck', 'yarn tsc', 'cargo check']) assert.deepStrictEqual(kind(cmd), ['typecheck'], cmd);
+  assert.deepStrictEqual(kind('yarn'), ['install']);
+  for (const cmd of ['xcodebuild -scheme MyTests build', './gradlew assembleDebug', 'make build', 'cat test.txt']) {
+    assert.deepStrictEqual(kind(cmd), [], cmd);
+  }
+});
+
 test('git push inside a heredoc body or a quoted string is not a push', () => {
   assert.ok(tagsOf('git push origin main').tags.includes('git_push'));
   assert.ok(!tagsOf("python3 - <<'EOF'\nprint('run git push later')\nEOF").tags.includes('git_push'));

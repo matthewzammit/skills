@@ -8,9 +8,10 @@ Sections find local problems; whole-app lenses find the ones that cross folders.
 - **By folder or layer** for improvements: data and auth, mappers and adapters, shared libraries and types, shared
   components, features (split in two if large), routes or screens. The lead takes a cross-cutting pass itself:
   dependencies, config, startup, test time, docs drift.
-- **By user flow** for state machines: one area per flow (sign-in, lock, account switch, documents, sharing,
-  notifications, editing), each told which guide or doc describes it. Comparing the code's machine with the guide's
-  finds docs that are wrong as well as code that is wrong.
+- **By user flow** for state machines: one area per flow (for example, in one mobile app: sign-in, lock, account
+  switch, documents, sharing, notifications, editing; use the repo's own flows), each told which guide or doc
+  describes it. Comparing the code's machine with the guide's finds docs that are wrong as well as code that is
+  wrong.
 - Aim for sections a survey can read in 10 to 20 minutes. Show the list before any survey starts.
 
 ## The lenses

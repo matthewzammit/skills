@@ -10,13 +10,18 @@ Find out, without asking:
   nothing for standard runners; say so later instead of counting money.
 - **CI:** `.github/workflows/*.yml`, and which workflows ran on pushes to the main branch last week
   (`node ${CLAUDE_SKILL_DIR}/scripts/ci-runs.js --days 7 --no-jobs --out $OUT/ci.json`). The ones that check code
-  are CI; announce, release and deploy workflows are not.
+  are CI; announce, release and deploy workflows are not. When none ran on a push, it takes the ones that ran in a
+  merge queue or on pull requests. When the remote is not on GitHub or `gh` is not signed in, skip this: CI is
+  "not checked", and hooks and agent time still work.
 - **Hooks:** `node ${CLAUDE_SKILL_DIR}/scripts/repo-checks.js`.
 - **A verify step:** a skill, script or make target that checks a change end to end (`repo-checks.js` lists
   candidates under "verify step candidates"), and whether the commits carry a stamp trailer (`Verified:`). Put the
   verify command in the config's `verification.commands`.
 - **The gate commands** people and agents run before a push: `package.json` scripts such as `validate`, `check`,
-  `verify`, `precommit`, a `Makefile` target, or what the pre-push hook runs.
+  `verify`, `precommit`; a target in a `Makefile`, `justfile` or `Taskfile.yml`; a Cargo alias in
+  `.cargo/config.toml` or `cargo test` and `cargo clippy`; a Gradle task (`./gradlew check`); a `tox.ini` or
+  `noxfile.py` session; the hooks in `.pre-commit-config.yaml` (`pre-commit run --all-files`); or what the pre-push
+  hook runs.
 - **Transcripts:** `ls ~/.claude/projects | grep <repo folder name>`. Claude Code names each folder after the
   working directory, so each worktree has its own. Note the text they share (usually the repo's folder name).
 - **Add-ons:** **mobile** when the repo builds an iOS or Android app (an `ios/` or `android/` folder, `app.json`
@@ -35,8 +40,9 @@ Ask only what is left, with the question tool if you have one (at most 4 questio
 recommendation first:
 
 1. **Where records go:** `.dev-loop-audit/` in the repo, git-ignored (recommended: it stays beside the code), or
-   `~/.claude/dev-loop-audit/<repo>/`, where `<repo>` is the repo's name on GitHub (outside the repo: nothing to ignore,
-   and a scheduled run never dirties the checkout).
+   `~/.claude/dev-loop-audit/<repo>/`, where `<repo>` is the repo's name on its code host (the last part of the
+   remote's path), or the folder name when there is no remote (outside the repo: nothing to ignore, and a scheduled
+   run never dirties the checkout).
 2. **Tickets:** does the team track work in a tool (GitHub Issues, Linear, Jira)? If so, how you file to
    it: a CLI (`gh issue create`, `linear`), an API script the repo already has, or the person files from your list.
 3. **The weekly run:** which day and time (recommend Monday 09:00, local time), and where it runs: on this computer
@@ -75,7 +81,8 @@ request, like any change). Keys:
 - `transcripts.match`: texts that the `~/.claude/projects` folder names contain. Without it the script takes the
   folders of the repo's current worktrees, which misses worktrees already deleted.
 - `ci.workflows`: workflow names (as GitHub shows them) that check code. Without it the script guesses.
-- `gate.commands`: regexes for the gate commands, so their times are measured.
+- `gate.commands`: regexes for the gate commands, so their times are measured. Outside Node, for example
+  `["make (check|test)\\b", "\\./gradlew check\\b", "cargo (test|clippy)\\b", "pre-commit run\\b"]`.
 - `screenReads`: which image reads count as the agent looking at the app (default: any png or jpg). Narrow it when
   agents also read design images or other pictures.
 - `untilMissPattern`: a regex (case-insensitive) over the output of an `--until` wait that means it missed. The
@@ -129,6 +136,9 @@ If the person chose it, create the scheduled task for them, so nobody has to cop
      the transcripts, so it measures CI only: say so before creating it. It loads no installed skills, so this skill
      must be committed to the repo's `.claude/skills/` first.
    - **Neither tool in this session:** give the person the manual steps from the template, with the prompt filled in.
+     With no Claude scheduler at all, the person's own scheduler (cron, launchd, Task Scheduler or a CI job) runs
+     `claude -p "<the filled prompt>"` in the repo on the same schedule. Such a run cannot wait for picks: it writes
+     the report and the proposals, and the person picks in a later session.
 6. **Offer one test run now** (`run_scheduled_task`, or "Run now" on the task's page).
 7. **Write the outcome in the config's `routine`**: `{ "schedule": "Mon 09:00", "where": "this computer",
    "taskId": "<its id>" }`, or `{ "declined": "YYYY-MM-DD" }` when the person said not now.

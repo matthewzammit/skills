@@ -1,4 +1,5 @@
 {
+  "_about": "An npm example. Setup replaces every command with the repo's own runner and every path with its real source folders.",
   "mode": "observe",
   "agentTrailer": "^Co-Authored-By:.*(Claude|Codex|Copilot|Cursor|Gemini)",
   "fullToken": "full",

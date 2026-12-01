@@ -6,9 +6,11 @@ Once per repo.
 
 Find out, without asking:
 
-- **The main branch:** `git symbolic-ref refs/remotes/origin/HEAD`.
-- **How work reaches the main branch:** merge commits (`git log --first-parent --merges` finds them), squash
-  merges (it finds none, and commit titles end in `(#123)`), or direct commits with no pull requests.
+- **The main branch:** `git symbolic-ref refs/remotes/origin/HEAD`. When that fails (it is never set on some
+  clones), `git ls-remote --symref origin HEAD`.
+- **How work mostly reaches the main branch:** merge commits (`git log --first-parent --merges` finds them),
+  squash or rebase merges, or direct commits. This is only a hint for the config's `merges`: each run reads every
+  first-parent commit and classifies each one, so a repo that mixes styles loses nothing.
 - **Release tags:** `git tag --sort=-creatordate | head`. Note the pattern (`v1.2.3`, `release-*`).
 - **A changelog:** `CHANGELOG.md`, `changelog.json`, release notes in `docs/`.
 - **Plans or a roadmap:** a `plans/` or `roadmap` file the team keeps open work in.
@@ -47,13 +49,21 @@ Ask only what is left, with the question tool if you have one, each with your re
   "tags": "v*",
   "changelog": "CHANGELOG.md",
   "plans": "docs/roadmap.md",
-  "tickets": { "tool": "linear", "how": "linear issue list --state completed --updated-after <start> (titles only)" },
+  "tickets": { "tool": "linear", "how": "<the command setup ran and confirmed> (titles only)" },
   "audience": "the whole team, not only engineers",
   "shape": null,
   "save": null,
   "routine": { "schedule": "Mon 09:00", "where": "this computer", "taskId": "<its id>" }
 }
 ```
+
+`<repo>` is the repo's name on its code host (the last part of the remote's path), or the folder name when there
+is no remote.
+
+`tickets.how` is the exact command that lists the period's closed tickets, titles only. For Linear that might be
+`linear issue list --state completed --updated-after <start>`, but flags differ between CLIs and versions: run the
+command once at setup and confirm it works before you save it. Jira or another tracker works the same way, through
+its own CLI or an API script the repo already has.
 
 `routine` is the weekly task setup created (step 4), or `{ "declined": "YYYY-MM-DD" }`.
 
@@ -81,10 +91,12 @@ If the person chose it, create the scheduled task for them, so nobody has to cop
    - **On this computer:** `create_scheduled_task` with the task id `weekly-progress-note-<repo>`, the title
      "Weekly progress note, <repo>", the cron line and the filled prompt. Tell the person it runs while the Claude desktop
      app is open, and a missed run starts on the next launch.
-   - **In the cloud:** the `schedule` skill with the same prompt and cron line. The note needs only git and `gh`, but a
+   - **In the cloud:** the `schedule` skill with the same prompt and cron line. The note needs only git, but a
      cloud run loads no installed skills (commit this skill to the repo's `.claude/skills/` first) and cannot read a
      log kept outside the repo.
    - **Neither tool in this session:** give the person the manual steps from the template, with the prompt filled in.
+     Without the Claude desktop app or cloud, the person's own scheduler (cron, launchd, Task Scheduler or a CI job)
+     runs `claude -p "<the filled prompt>"` in the repo on the same schedule.
 6. **Offer one test run now** (`run_scheduled_task`, or "Run now" on the task's page).
 7. **Write the outcome in the config's `routine`**: `{ "schedule": "Mon 09:00", "where": "this computer",
    "taskId": "<its id>" }`, or `{ "declined": "YYYY-MM-DD" }` when the person said not now.

@@ -93,7 +93,8 @@ function main() {
     headSha,
     now,
   });
-  const session = process.env.CLAUDE_SESSION_ID || process.env.VERIFY_SESSION || 'default';
+  // Claude Code sets CLAUDE_CODE_SESSION_ID in the shell it runs, and git passes it on to the hook.
+  const session = process.env.VERIFY_SESSION || process.env.CLAUDE_CODE_SESSION_ID || process.env.CLAUDE_SESSION_ID || 'default';
   const stateFile = path.join(common, 'verify-blocks.json');
   const verdict = decide({ status: result.status, mode, state: readJson(stateFile, {}), session, now, sessionMinutes: config.sessionMinutes });
   fs.writeFileSync(stateFile, JSON.stringify(verdict.state));

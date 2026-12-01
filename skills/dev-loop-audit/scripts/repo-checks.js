@@ -117,10 +117,11 @@ function fullHistoryCheckout(steps) {
     && st.with && typeof st.with === 'object' && String(st.with['fetch-depth']) === '0' && !st.with.filter);
 }
 
-const SOURCE_EXT = ['ts', 'tsx', 'js', 'jsx', 'mjs', 'cjs', 'py', 'go', 'rs', 'swift', 'kt', 'java', 'rb', 'php', 'cs'];
+const SOURCE_EXT = ['ts', 'tsx', 'js', 'jsx', 'mjs', 'cjs', 'py', 'go', 'rs', 'swift', 'kt', 'java', 'rb', 'php', 'cs',
+  'dart', 'scala', 'c', 'cc', 'cpp', 'h', 'hpp', 'ex', 'exs', 'm', 'mm'];
 const SOURCE_RE = new RegExp(`\\.(?:${SOURCE_EXT.join('|')})$`);
 const SKIP_DIRS = /(^|\/)(node_modules|vendor|dist|build)\//;
-const TEST_FILE = /(\.test\.[^/]+|\.spec\.[^/]+|_test\.go|(^|\/)test_[^/]+\.py|_test\.py|Tests\.swift|Test\.kt|Test\.java|_spec\.rb)$/;
+const TEST_FILE = /(\.test\.[^/]+|\.spec\.[^/]+|_test\.(go|dart|exs|c|cc|cpp)|(^|\/)test_[^/]+\.py|_test\.py|Tests?\.(swift|kt|java|scala|cs|m|mm)|Spec\.scala|_spec\.rb)$/;
 const TEST_DIR = /(^|\/)(__tests__|tests|test|spec)\//;
 /** Is this path a test file, in any of the common languages? */
 function isTestPath(p) {
@@ -203,7 +204,31 @@ function commandsIn(stepsOrText) {
   for (const m of text.matchAll(/(?:^|[\s;&|(])(eslint|tsc|jest|vitest|prettier|biome|ruff|mypy|pytest|black|flake8|golangci-lint|swiftlint|ktlint|rubocop|gitleaks|lint-staged)\b/g)) found.add(`tool:${m[1]}`);
   if (/\bgo test\b/.test(text)) found.add('tool:go test');
   if (/\bcargo (test|clippy)\b/.test(text)) found.add('tool:cargo');
+  // Task runners and build tools of other stacks: the target or task they are asked to run. "make" and "task" are
+  // also English words, so these read only code: no comments, no quoted text, no echo or printf lines.
+  const code = text.split('\n').map((l) => (/^\s*(echo|printf)\b/.test(l) ? '' : l.replace(/"(?:[^"\\]|\\.)*"|'[^']*'/g, '""').replace(/(^|\s)#.*$/, ''))).join('\n');
+  for (const m of code.matchAll(/(?:^|[\s;&|(])(make|just|task|tox|nox)\s+(?:-\S+\s+)*([\w:.-]+)/g)) found.add(`target:${m[1]} ${m[2]}`);
+  for (const m of code.matchAll(/\bgradlew?\s+(?:-\S+\s+)*([\w:.-]+)/g)) found.add(`target:gradle ${m[1]}`);
+  for (const m of code.matchAll(/\bmvnw?\s+(?:-\S+\s+)*([\w:.-]+)/g)) found.add(`target:mvn ${m[1]}`);
+  for (const m of text.matchAll(/\b(dotnet|swift|flutter) test\b/g)) found.add(`tool:${m[1]} test`);
   return [...found].sort();
+}
+
+/** The hook ids a `.pre-commit-config.yaml` runs (`- id: ruff`), as tools. */
+function preCommitIds(text) {
+  return [...new Set([...String(text).matchAll(/^\s*-?\s*id:\s*['"]?([\w.-]+)/gm)].map((m) => `tool:${m[1]}`))].sort();
+}
+
+/**
+ * The two lines that compare CI with the hooks. A side with no recognised command is unknown, not clean: the
+ * script cannot parse every stack, so an empty side says so instead of "none".
+ */
+function compareLines(compare) {
+  const unknown = 'unknown: no recognised commands';
+  return [
+    `in CI only: ${compare.ci.length ? compare.in_ci_not_hooks.join(' ') || 'none' : `${unknown} in CI`}`,
+    `in hooks only: ${compare.hooks.length ? compare.in_hooks_not_ci.join(' ') || 'none' : `${unknown} in the hooks`}`,
+  ];
 }
 
 // Test runners a gate may call, and the flags that make one run only the tests a change can reach.
@@ -364,10 +389,12 @@ function commitStamps(logText, opts = {}) {
 }
 
 /**
- * What makes a test wait or run again, in the common test languages: sleeps and timers, retry options of a test
- * runner, flaky and rerun marks. A bare `retry(` call is not here: a test of the app's own retry policy calls it.
+ * What makes a test wait or run again, in the common test languages: sleeps and timers (Go `time.Sleep(`, Ruby
+ * `sleep 1`, Kotlin `delay(`), retry options of a test runner, flaky and rerun marks (JUnit `@RepeatedTest`,
+ * `@RetryingTest`, `@Retry`, `@Flaky`). Case does not matter. A bare `retry(` call is not here: a test of the app's
+ * own retry policy calls it. `delay(` counts only with a number, so a test of the app's own `delay` option does not.
  */
-const TEST_WAIT = /\b(sleep|usleep|Thread\.sleep|time\.sleep)\s*\(|\b(setTimeout|setInterval)\s*\(|\bwaitForTimeout\s*\(|\bwait_for_timeout\s*\(|\bretryTimes\s*\(|\bretries\s*:|\bretry\s*:|\bthis\.retries\s*\(|--retries\b|@pytest\.mark\.flaky\b|\breruns\b/;
+const TEST_WAIT = /\b(sleep|usleep|Thread\.sleep|time\.sleep)\s*\(|\bsleep\s+\d|\bdelay\s*\(\s*\d|\b(setTimeout|setInterval)\s*\(|\bwaitForTimeout\s*\(|\bwait_for_timeout\s*\(|\bretryTimes\s*\(|\bretries\s*:|\bretry\s*:|\bthis\.retries\s*\(|--retries\b|@pytest\.mark\.flaky\b|@(RepeatedTest|RetryingTest|Retry|Flaky|RepeatedIfExceptionsTest)\b|\breruns\b/i;
 
 /**
  * Sleeps and retries added to (and removed from) test files, from `git log -p -U0` output whose records start with
@@ -470,6 +497,7 @@ function main() {
   for (const m of hooks.managers) {
     if (m.name === 'husky') for (const n of m.hooks || []) hookBodies.push(...commandsIn(fs.readFileSync(path.join(root, '.husky', n), 'utf8')));
     if (m.name === 'lefthook') hookBodies.push(...commandsIn(fs.readFileSync(path.join(root, m.config), 'utf8')));
+    if (m.name === 'pre-commit') { try { hookBodies.push(...preCommitIds(fs.readFileSync(path.join(root, m.config), 'utf8'))); } catch { /* unreadable */ } }
     if (m.name === 'core.hooksPath') for (const n of m.hooks || []) hookBodies.push(...commandsIn(fs.readFileSync(path.join(root, m.config, n), 'utf8')));
   }
   const hookTools = expand([...new Set(hookBodies)], hooks.scripts);
@@ -570,7 +598,7 @@ function main() {
     if (behindOnly.length) lines.push(`worktrees behind origin/${branch} (a branch that lacks its newer hooks, agent docs and scripts):`, ...behindOnly.map((w) => worktreeLine(w, branch)));
   }
   lines.push('', '# CI against hooks', `CI runs: ${out.compare.ci.join(' ') || 'nothing known'}`, `hooks run: ${out.compare.hooks.join(' ') || 'nothing known'}`,
-    `in CI only: ${out.compare.in_ci_not_hooks.join(' ') || 'none'}`, `in hooks only: ${out.compare.in_hooks_not_ci.join(' ') || 'none'}`);
+    ...compareLines(out.compare));
   console.log(lines.join('\n'));
 }
 
@@ -578,4 +606,4 @@ if (require.main === module) {
   try { main(); printElapsed(); } catch (e) { console.error(e.message); printElapsed(); process.exit(1); }
 }
 
-module.exports = { parseBehind, worktreeLine, hookDrift, checkWorkflow, commandsIn, expand, managerIn, testScopeIn, isTestPath, isCodePath, lateSkips, fullHistoryCheckout, sizeOf, testGrowth, parseGrepCounts, measureTree, measureGrowth, growthLine, commitStamps, testWaits, verifyStep, measureVerification, verificationLines };
+module.exports = { preCommitIds, compareLines, TEST_WAIT, SOURCE_EXT, parseBehind, worktreeLine, hookDrift, checkWorkflow, commandsIn, expand, managerIn, testScopeIn, isTestPath, isCodePath, lateSkips, fullHistoryCheckout, sizeOf, testGrowth, parseGrepCounts, measureTree, measureGrowth, growthLine, commitStamps, testWaits, verifyStep, measureVerification, verificationLines };

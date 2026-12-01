@@ -6,7 +6,10 @@ Ask these, one message, short options with a default:
    in the repo when the team should see them.
 2. **How do fixes ship?** Default: one branch and one pull request per retro, with the fixes and their tests.
    Ask whether the repo also wants a plan file or a ticket, and the exact commands for them.
-3. **Anything the scan should also count?** Extra failure text the repo's tools print (`--pattern`, a regular
+3. **What are the repo's own test, lint and build commands?** Read them from its scripts, Makefile or CI first, and
+   ask only to confirm. Any the scan does not already know go in `checks` (a regular expression each, for example
+   `^bin/qa\b`), so a commit after them counts as checked.
+4. **Anything the scan should also count?** Extra failure text the repo's tools print (`--pattern`, a regular
    expression), for example a test runner's "0 tests ran".
 
 Write the config:
@@ -14,9 +17,10 @@ Write the config:
 ```json
 {
   "repo": "owner/name",
-  "records": "/Users/me/.claude/retro-session/name",
+  "records": "~/.claude/retro-session/name",
   "ship": "One branch and one pull request per retro. Each fix with a test.",
-  "patterns": []
+  "patterns": [],
+  "checks": []
 }
 ```
 

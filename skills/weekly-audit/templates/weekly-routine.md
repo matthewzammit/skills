@@ -22,6 +22,9 @@ check the ticket tool works without your sign-in. A cloud run that cannot reach 
 
 Both are research previews. Check the current docs if a menu has moved.
 
+**Without either** (no desktop app, no cloud): your own scheduler (cron, launchd, Task Scheduler or a CI job) runs
+`claude -p "<the filled prompt>"` in the repo folder on the same schedule.
+
 ## The prompt
 
 Fill the `<...>`. Setup passes it to the scheduled task; by hand, paste it as the task's prompt.
@@ -34,9 +37,9 @@ This run is non-interactive: never ask me a question. Where the skill would ask,
 - Scope: the commits since the end commit of the newest record in <records folder>. If there are none, write
   nothing and end with "Nothing changed since <date>."
 - Write the record to <records folder>/<today>.md. Do not commit it.
-- <If we file tickets: file them with <how>. Open a new group named "Weekly audit, <today>" only when there is at
-  least one verified finding. Carry still-open tickets over from last run's group. Never file into an earlier or
-  a closed group.>
+- <If we file tickets: file them with <how>. A group is a <tickets.group>. Open a new group named "Weekly audit,
+  <today>" only when there is at least one verified finding. Carry still-open tickets over from last run's group.
+  Never file into an earlier or a closed group.>
 - Fixes: run step 6 only if the config has "fixes": true and no .weekly-audit-off file exists. One draft pull
   request per clean finding, never merge.
 - Post nowhere. End with the summary from the skill's templates/summary.md: progress first, then draft pull

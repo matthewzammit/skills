@@ -6,7 +6,9 @@ Once per repo. It writes the config that says how this team ships, so every brie
 
 Find out, without asking:
 
-- **The repo's name on GitHub** (`git remote get-url origin`) and its main branch.
+- **The repo's name and code host**: `git remote -v` names the remote (usually `origin`) and its URL. The host is
+  in the URL (GitHub, GitLab, Bitbucket or a self-hosted name). The name is the last part of the URL's path, or the
+  folder name when there is no remote. Also the main branch, and whether the host protects it from direct pushes.
 - **The stack**: mobile (an `ios/` or `android/` folder, `app.json`, `pubspec.yaml`), web (`next`, `vite`, a
   `public/` folder), backend (a server entry point, migrations, an OpenAPI spec). Read
   [stacks.md](stacks.md) for the section that fits.
@@ -33,7 +35,8 @@ Say in two or three lines what you found.
 Ask only what is left, one message, each with your pick first:
 
 1. **Records**: the run folder in the repo (pick: `docs/process/code-quality-review/`, committed at checkpoints, so
-   nothing lives only in a home or temp folder) or another path.
+   nothing lives only in a home or temp folder) or another path. And where those commits go: the main branch if it
+   takes direct pushes, else (pick when it is protected) a records branch merged through a PR.
 2. **Tickets**: the tool and the exact commands to create one and to move one; whether each run gets its own epic or
    parent ticket; anything a ticket must carry.
 3. **Models**: which model surveys, builds, reviews and checks the app. Pick: the strongest model plans, surveys and
@@ -50,14 +53,17 @@ what is owed to the person, deletions, the device lock. Show it and change it un
 ## 4. Write the config
 
 `~/.claude/code-quality-review/<repo>/config.json`. Free-text values are in the person's words and followed as
-written. Leave out a key the repo has no use for; the skill then uses its default.
+written. Leave out a key the repo has no use for; the skill then uses its default. The values below are examples
+from one GitHub-hosted mobile app; replace each with the repo's own.
 
 ```json
 {
   "repo": "owner/name",
+  "remote": "origin",
   "mainBranch": "main",
   "stack": "React Native (Expo) mobile app",
   "records": "docs/process/code-quality-review",
+  "recordsBranch": "main, or a records branch merged through a PR when main is protected",
   "houseRules": "docs/process/code-quality-review/house-rules.md",
   "branch": "feat/code-quality-NN",
   "worktrees": "sibling folders of the repo, one per builder",
@@ -113,7 +119,10 @@ written. Leave out a key the repo has no use for; the skill then uses its defaul
 }
 ```
 
-Defaults when a key is missing: records in `docs/process/code-quality-review/`; branch `code-quality/<unit>`; no
+Defaults when a key is missing: remote `origin`; records in `docs/process/code-quality-review/`, committed to the
+main branch, or to a `code-quality/records` branch merged through a PR when the main branch is protected; branch
+`code-quality/<unit>`; `pr` by host: `gh pr create` on GitHub, `glab mr create` on GitLab, else push the branch and
+give the person the link the host prints; no
 tickets (the tracker lists the work); no plans (big items go in the tracker's big-item list); the strongest model
 for surveys, risky reviews and app checks, the next one down for the rest; load gate at most 2 heavy jobs, checked
 with the inline command in [build.md](build.md); no version bump or changelog entry.
@@ -122,4 +131,5 @@ The briefs in `templates/` read these keys by name: `{{models.riskyPaths}}` is t
 brief line whose key the config leaves out uses the default above, or is dropped. Placeholders that are not config
 keys (`{{date}}`, `{{worktree}}`, `{{findingsFile}}` and the like) are filled by the lead from the run.
 
-Done when: the config exists, the house rules file is approved, and the app starts with `app.run`.
+Done when: the config exists, the house rules file is approved, and the app starts with `app.run`. A library or
+command line repo with no app to start: the tests run with `checks.full`, and they are the proof.

@@ -27,9 +27,14 @@ recordings on the simulator. Write the residual risk in the PR.
 
 ## Merging many PRs
 
-Merge only after a yes, list by list, in the merge-order list, through the config's `merge` steps. Every PR conflicts
-on shared version files (version, changelog, plans index), so a batch goes through the repo's merge steps, not a web
-merge button.
+Merge only after a yes, list by list, in the merge-order list. Merge the way the repo normally does (its code
+host's merge button or merge queue), so branch protection and required checks still apply.
+
+When the config's `commit.changelogAndVersion` is set (not "none"), every PR conflicts on the shared version files
+(version, changelog, plans index), and a merge button cannot resolve them. Then a batch goes through the config's
+`merge` steps, merged locally. A local merge pushed to the main branch skips the host's branch protection and
+required checks, so the full gate runs before each push, and a branch the host protects from direct pushes needs
+the person's way in (a merge queue, an admin, or a PR per batch). The rest of this section is that local loop.
 
 A small loop per PR: merge without committing, run the repo's reconcile steps, then the plan check, type-check and
 the changed tests, and commit only when clean. **Stop** on any of these:

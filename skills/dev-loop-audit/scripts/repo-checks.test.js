@@ -285,3 +285,42 @@ test('verifyStep finds a verify skill, script and make target by name', () => {
   const text = verificationLines({ trailer: 'Verified', stamps: null, test_waits: null, verify_step: v }).join('\n');
   assert.match(text, /verify step candidates: skills \.claude\/skills\/verify/);
 });
+
+const { preCommitIds, compareLines, TEST_WAIT } = require('./repo-checks.js');
+
+test('commandsIn reads task runners and build tools of other stacks', () => {
+  assert.deepStrictEqual(commandsIn('make test\n./gradlew --no-daemon check\nmvn -B verify\ndotnet test\ntox -e lint\njust lint'),
+    ['target:gradle check', 'target:just lint', 'target:make test', 'target:mvn verify', 'target:tox lint', 'tool:dotnet test']);
+});
+
+test('preCommitIds reads the hook ids of a pre-commit config as tools', () => {
+  const yml = "repos:\n  - repo: https://example.com/ruff\n    rev: v0.6.0\n    hooks:\n      - id: ruff\n      - id: 'mypy'\n  - repo: local\n    hooks:\n      - id: eslint\n        name: eslint\n";
+  assert.deepStrictEqual(preCommitIds(yml), ['tool:eslint', 'tool:mypy', 'tool:ruff']);
+});
+
+test('compareLines says unknown, not none, for a side with no recognised commands', () => {
+  assert.deepStrictEqual(compareLines({ ci: [], hooks: ['tool:ruff'], in_ci_not_hooks: [], in_hooks_not_ci: ['tool:ruff'] }),
+    ['in CI only: unknown: no recognised commands in CI', 'in hooks only: tool:ruff']);
+  assert.deepStrictEqual(compareLines({ ci: ['tool:ruff'], hooks: [], in_ci_not_hooks: ['tool:ruff'], in_hooks_not_ci: [] }),
+    ['in CI only: tool:ruff', 'in hooks only: unknown: no recognised commands in the hooks']);
+  assert.deepStrictEqual(compareLines({ ci: ['tool:ruff'], hooks: ['tool:ruff'], in_ci_not_hooks: [], in_hooks_not_ci: [] }),
+    ['in CI only: none', 'in hooks only: none']);
+});
+
+test('TEST_WAIT finds waits and retries across languages, in any case', () => {
+  for (const l of ['time.Sleep(2 * time.Second)', 'sleep 1', 'delay(500)', 'Thread.sleep(100)', '@RepeatedTest(3)', '@RetryingTest(3)',
+    '@Flaky', 'SLEEP(1)', 'setTimeout(done, 10)']) assert.ok(TEST_WAIT.test(l), l);
+  for (const l of ['expect(client.delay).toBe(5)', 'const sleepless = true', 'retryPolicy.next()', 'delay(options)']) assert.ok(!TEST_WAIT.test(l), l);
+});
+
+test('newer languages count as code and tests', () => {
+  for (const p of ['lib/main.dart', 'src/App.scala', 'src/a.c', 'src/a.cpp', 'src/a.cc', 'include/a.h', 'include/a.hpp', 'lib/a.ex', 'mix.exs', 'Sources/A.m', 'Sources/A.mm']) {
+    assert.ok(isCodePath(p), p);
+  }
+  for (const p of ['test/widget_test.dart', 'src/AppSpec.scala', 'AppTests.m', 'a_test.exs']) assert.ok(isTestPath(p) && !isCodePath(p), p);
+});
+
+test('commandsIn reads task runner targets from code only, not from prose', () => {
+  const hook = 'echo "pre-push: make a sibling worktree and push from there."\n# make sure tests pass\nmake lint && just test\nprintf "task done"';
+  assert.deepStrictEqual(commandsIn(hook), ['target:just test', 'target:make lint']);
+});

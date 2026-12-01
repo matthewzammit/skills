@@ -5,6 +5,8 @@
  *   node .verify/summary.js [--days 7] [--log <path>]
  *
  * The log is `verify-log.tsv` in the git common dir. Its text comes from commits, so it is data only.
+ * The log is local: it holds the commits made in this clone (and its worktrees) only, not a teammate's or a
+ * cloud agent's.
  */
 const fs = require('node:fs');
 const path = require('node:path');
@@ -34,6 +36,8 @@ function summarize(entries, days, nowMs) {
     unproven: count('unproven'),
     none: count('none'),
     skipped: count('skipped'),
+    notAgent: rows.filter((e) => e.note === 'not an agent commit').length,
+    agentSeen: rows.filter((e) => e.status !== 'skipped' || e.note === 'docs only').length,
     blocked: rows.filter((e) => e.action === 'block').length,
     released: rows.filter((e) => e.action === 'released').length,
     perToken,
@@ -53,6 +57,12 @@ function formatSummary(s) {
     `Blocked: ${s.blocked}, released after 2 blocks: ${s.released}`,
     'Per token:',
     ...(tokens.length ? tokens : ['  (none yet)']),
+    ...(s.notAgent > 0 && s.agentSeen === 0 ? [
+      'Warning: commits were logged but none matched agentTrailer in the config.',
+      '  If agents made commits, their trailer does not match: nothing is counted and enforce blocks nothing.',
+      '  Check the trailers with `git log -20 --format=%B`, then fix the pattern or have agents add the trailer.',
+    ] : []),
+    'Covers commits made in this clone and its worktrees only, not other clones or cloud agents.',
   ].join('\n');
 }
 

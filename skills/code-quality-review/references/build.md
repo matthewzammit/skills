@@ -25,14 +25,26 @@ app. Before starting each heavy job:
 - shut down devices nobody needs.
 
 A gate script takes the number of OTHER heavy jobs running, not the maximum. Write the exact command in every brief.
-With no `loadGate.command`, use this inline check (macOS; on Linux read `nproc` and `/proc/loadavg`), and count the
-heavy jobs yourself:
+With no `loadGate.command`, use the inline check for the host, and count the heavy jobs yourself.
+
+macOS:
 
 ```bash
 cores=$(sysctl -n hw.ncpu); load=$(sysctl -n vm.loadavg | awk '{print $2}')
 awk -v l="$load" -v c="$cores" 'BEGIN { if (l < 0.75 * c) print "yes"; else print "no: load " l " on " c " cores" }'
 memory_pressure | tail -1   # "free percentage" should be 25% or more
 ```
+
+Linux:
+
+```bash
+cores=$(getconf _NPROCESSORS_ONLN); load=$(cut -d' ' -f1 /proc/loadavg)
+awk -v l="$load" -v c="$cores" 'BEGIN { if (l < 0.75 * c) print "yes"; else print "no: load " l " on " c " cores" }'
+free -m | awk '/^Mem:/ { printf "available %d%%\n", $7 * 100 / $2 } /^Swap:/ && $2 > 0 { printf "swap used %d%%\n", $3 * 100 / $2 }'
+```
+
+Windows has no default check. Ask the person for a command, or skip the gate, keep heavy jobs at 1, and say so in
+the tracker.
 Read-only reviews are light and can run beside heavy jobs. Each builder runs its checks once, at the end, in the
 foreground.
 

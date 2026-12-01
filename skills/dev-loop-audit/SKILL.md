@@ -58,7 +58,10 @@ node ${CLAUDE_SKILL_DIR}/scripts/metrics.js --calls $OUT/calls.json --ci $OUT/ci
 ```
 
 `<window>` is the same options for each, one per argument (in zsh, an unquoted `$VAR` does not split: use an
-array). `ci-runs.js` needs `gh` signed in; it checks the API rate limit first and says so if it is low. Each `gh` or `git`
+array). `ci-runs.js` needs GitHub Actions and `gh` signed in; it checks the API rate limit first and says so if it is low.
+When the remote is not on GitHub or `gh auth status` fails, skip `ci-runs.js`, leave `--ci` off the `metrics.js`
+line, and record CI as "not checked" with why. When ci.txt says "CI runs on pull requests only; holes not measured",
+report holes as not measured, not as zero. Each `gh` or `git`
 call may take 300 s; on a timeout the script names the call and the `DEV_LOOP_AUDIT_TIMEOUT_MS` value to run it again with.
 `repo-checks.js` reads the files as they are now and lists the commits since the window end that changed workflows
 or hooks: a finding one of them fixes is reported as "fixed since", not as open. If a script
@@ -71,7 +74,8 @@ Agent time reads Claude Code transcripts only. When `transcripts.js` says "No tr
 agent, or another machine), its zeros are not measurements: report agent time under "not checked", say why, and
 audit CI and the gate as usual.
 
-Done when: all four outputs exist, and the cross-check holds or you know why it differs.
+Done when: each output exists, or `ci.txt` is skipped and CI is recorded as "not checked" with why; and the
+cross-check holds or you know why it differs.
 
 ## 4. Two loops, in parallel
 

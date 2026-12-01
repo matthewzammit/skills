@@ -99,17 +99,31 @@ function gitCommonDir(cwd) {
   return path.resolve(cwd, git(['rev-parse', '--git-common-dir'], cwd));
 }
 
-/** Find the config: VERIFY_CONFIG, then <repo>/.verify/config.json, then ~/.claude/verify-setup/<repo>/config.json. */
-function configPaths(repoRoot, env = process.env, home = os.homedir()) {
+/**
+ * The main worktree's folder: the one that holds the git common dir. In a linked worktree, --show-toplevel is the
+ * worktree's own folder, so its name is not the repo's name. Falls back to repoRoot.
+ */
+function mainWorktree(repoRoot) {
+  try {
+    const common = gitCommonDir(repoRoot);
+    return path.basename(common) === '.git' ? path.dirname(common) : repoRoot;
+  } catch { return repoRoot; }
+}
+
+/**
+ * Find the config: VERIFY_CONFIG, then <repo>/.verify/config.json, then ~/.claude/verify-setup/<name>/config.json,
+ * where <name> is the main worktree's folder name, so every linked worktree finds the same home config.
+ */
+function configPaths(repoRoot, env = process.env, home = os.homedir(), mainRoot = repoRoot) {
   const list = [];
   if (env.VERIFY_CONFIG) list.push(env.VERIFY_CONFIG);
   list.push(path.join(repoRoot, '.verify', 'config.json'));
-  list.push(path.join(home, '.claude', 'verify-setup', path.basename(repoRoot), 'config.json'));
+  list.push(path.join(home, '.claude', 'verify-setup', path.basename(mainRoot), 'config.json'));
   return list;
 }
 
 function loadConfig(repoRoot) {
-  for (const p of configPaths(repoRoot)) {
+  for (const p of configPaths(repoRoot, process.env, os.homedir(), mainWorktree(repoRoot))) {
     if (fs.existsSync(p)) return { path: p, config: mergeConfig(JSON.parse(fs.readFileSync(p, 'utf8'))) };
   }
   return { path: null, config: mergeConfig({}) };
@@ -130,5 +144,5 @@ function parseArgs(argv) {
 
 module.exports = {
   DEFAULTS, globToRegex, matchesAny, cleanMessage, lastParagraph, parseStamp, isAgentCommit, isDocsOnly,
-  markerValid, mergeConfig, git, gitCommonDir, configPaths, loadConfig, parseArgs,
+  markerValid, mergeConfig, git, gitCommonDir, mainWorktree, configPaths, loadConfig, parseArgs,
 };

@@ -13,10 +13,13 @@ on this computer", pick your repo's folder, set it to Weekly (for example Monday
 and create it. It runs while the app is open and the computer is awake; a missed run starts on the next launch.
 
 In the cloud (`/schedule` in Claude Code, or New task at claude.ai/code/routines) works too, since the note needs
-only git and `gh`. Commit the skill to the repo's `.claude/skills/` first; a cloud run does not load your
+only git. Commit the skill to the repo's `.claude/skills/` first; a cloud run does not load your
 installed skills, and it cannot read a log kept outside the repo.
 
 Both are research previews. Check the current docs if a menu has moved.
+
+Without either (no desktop app, no cloud), your own scheduler (cron, launchd, Task Scheduler or a CI job) runs
+`claude -p "<the filled prompt>"` in the repo folder on the same schedule.
 
 ## The prompt
 

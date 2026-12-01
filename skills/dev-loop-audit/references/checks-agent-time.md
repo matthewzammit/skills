@@ -28,7 +28,8 @@ when a script changed: a new rule moves the numbers a few percent.
   (a Read, an Edit, a task-list update) stays open across it. The machine slept, restarted or froze. Every call open
   across it is left out of tool and wall time and listed apart (`machine_stalls`, `machine_stall_min`); without this,
   one restart read as about 110 minutes of slow calls in three sessions. A long command alone in one session is not
-  a stall. Check the cause with the system's power log before calling it a sleep or a restart.
+  a stall. Check the cause with the system's power log before calling it a sleep or a restart (`pmset -g log` on
+  macOS, `journalctl --list-boots` and `journalctl -b -1 -e` on Linux).
 - **Sleeps:** the nominal seconds of every `sleep N`, Python `time.sleep(N)` and Node `setTimeout(fn, N)`, apart
   for calls that are only a sleep (`python3 -c "import time; time.sleep(N)"` alone is sleep-only too). The tool time
   of a command that contains a sleep is not all sleep.

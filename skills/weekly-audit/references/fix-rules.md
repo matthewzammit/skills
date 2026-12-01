@@ -34,7 +34,9 @@ For each finding that qualifies, up to the cap:
    check fails and the fix is not obvious, drop the branch and leave the finding as it was, with the reason.
 5. Commit with the repo's commit rules. Before you push, check the commit happened: a new commit hash on the
    branch and a clean working tree. A blocked commit followed by a push sends an empty branch. Then push.
-6. Open a **draft pull request** with `gh pr create --draft`. The description holds the finding (with its ticket
+6. Open a **draft pull request** with `gh pr create --draft`, or on another host its own CLI (for example
+   `glab mr create --draft`). With no CLI, push the branch and put the link to open the request in the record. The
+   description holds the finding (with its ticket
    link), what changed, and a **How to check it** note: the steps a person takes to see the old problem and the
    fix, in plain words.
 7. Update the finding's ticket and the record with the pull request link.
