@@ -5,7 +5,7 @@ Google Fonts. A font installed only on your computer fails, and so does any text
 
 ## Check it
 
-Do this for **every** font family the product uses, and every style of it the code uses (SKILL.md step 2, "Fonts").
+Do this for **every** font family the product uses, and every style of it the code uses ([build.md](build.md) step 2, "Fonts").
 
 1. In `use_figma`, call `await figma.loadFontAsync({ family: '<font>', style: '<style>' })`. If every font loads, skip
    the rest of this page.

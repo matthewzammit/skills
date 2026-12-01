@@ -1,31 +1,10 @@
----
-name: figma-sync
-description: Keep a Figma copy of a mobile or web app (screens, responsive views, design system, brand deck) updated with its code - set up a sync record and diff, redraw what changed after a release or a merged change, and run a weekly drift check that asks before it changes anything. Works with any Figma file that mirrors the app, built by figma-from-code or by hand. Use when someone asks whether Figma is up to date, wants Figma updated after interface changes, or wants a drift check scheduled.
-argument-hint: "[setup | check | a PR number | a branch]"
----
+# Sync and check
 
-# Figma sync
+The Figma pages mirror the app **as shipped**, and the code is the source. Find where Figma is behind, ask what to
+update, redraw it, and record the sync.
 
-The Figma pages mirror the app **as shipped**, and the code is the source. This skill finds where Figma is behind,
-asks what to update, redraws it, and records the sync.
-
-Talk to the person in short, plain sentences, with a recommendation. Never ask what the repo or Figma can answer.
-
-To move a mirror off its own design system onto the design team's component library, follow
-[references/adopt-a-library.md](references/adopt-a-library.md) instead of the steps below.
-
-Scope from `$ARGUMENTS`:
-- **setup**: first time in this repo. Follow [references/setup.md](references/setup.md), which asks the person a few
-  questions, then stop.
-- **empty**: every change since the last sync.
-- **a PR number or a branch**: only that change.
-- **check**: the weekly drift check. Steps 1 to 3 only. Nothing changes until the person picks.
-
-If there is no sync record (`figma-sync.json`) and config for this product, in this repo or in the record repo setup
-chose for a read-only product, run setup first.
-
-Read once: [references/build-rules.md](references/build-rules.md). Load Figma's `figma-use` skill before any
-`use_figma` call.
+The scope comes from the argument: no argument is every change since the last sync; a PR number or a branch is only
+that change; `check` is the weekly drift check, steps 1 to 3 only, and nothing changes until the person picks.
 
 ## 1. Find the code gaps
 
@@ -46,7 +25,7 @@ Done when: every listed section and file is one of gap (with its frames and stat
 
 ## 2. Check the file's own rules
 
-Read-only `use_figma` calls, one page per call, following [references/file-rules.md](references/file-rules.md): every
+Read-only `use_figma` calls, one page per call, following [file-rules.md](file-rules.md): every
 expected section and full-screen overlay exists, themes are set only where allowed, no helper layers, no text left in
 a font stand-in, nothing overlapping. Each violation is a gap.
 
@@ -70,9 +49,9 @@ Done when: the person has picked, or the run was clean.
 
 1. **Fonts.** Setup recorded which fonts the Figma tool cannot load (or test each family now with
    `figma.loadFontAsync` in `use_figma`). If any failed, ask the person for their Chrome with the Figma file open, then
-   switch the text styles to the Inter stand-in ([references/font-problem.md](references/font-problem.md)).
+   switch the text styles to the Inter stand-in ([font-problem.md](font-problem.md)).
 2. Brief one build agent per item, **one at a time** (two writers on one file corrupt work), from
-   [templates/batch-brief.md](templates/batch-brief.md): the commits to read for exact copy, the frames and their ids.
+   [templates/batch-brief.md](../templates/batch-brief.md): the commits to read for exact copy, the frames and their ids.
    Every state in every theme; every word from the code. Match the patterns already on the page.
 3. Review each result yourself: `get_screenshot` of every changed frame in every theme, and the running product where
    the screen is reachable. Check the copy word for word against the code.
@@ -88,3 +67,6 @@ Done when: every picked gap is drawn and reviewed, and no text is left in the st
 - **A gap left open:** leave the record alone. A mark would hide the gap from the next check. List what is left.
 
 Report: what changed in Figma, what was up to date or not a gap, and whether the sync is marked.
+
+**No weekly check yet:** when this was a run by hand and the record has no `weeklyCheck`, recommend one in a line and,
+if the person agrees, create it ([setup.md](setup.md) step 4). A `declined` date means they said no: leave it.

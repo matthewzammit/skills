@@ -1,6 +1,6 @@
 # Web apps: what changes
 
-Everything in SKILL.md still applies. These parts differ for a web app.
+Everything in [build.md](build.md) still applies. These parts differ for a web app.
 
 - **A pixel capture helps.** The Figma plugin's `generate_figma_design` tool captures a running web page into the file
   as a picture with its real spacing and images. Load `figma-generate-design` first; it says how. Use the capture only
@@ -40,7 +40,7 @@ theme, with the clicks that reach each one in a walk log. Build agents then comp
 browser. Opening a dialog to capture it is fine; confirming it is not.
 
 1. **Ask up front** which test-account actions are allowed: saving an edit, uploading a file, sharing. Look-only is
-   the default. A helper doing the walk gets the person's own words in its first prompt (SKILL.md step 4).
+   the default. A helper doing the walk gets the person's own words in its first prompt (build.md step 4).
 2. **Ask the person to set the site to always allow clicks** in the agent's browser, or each click waits for them.
 3. **Capture the sign-in screens first**, before the person signs in; afterwards they are out of reach without signing
    out. The person signs in; the agent never types a password. A magic-link sign-in opens their normal browser: they

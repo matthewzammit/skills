@@ -1,12 +1,12 @@
 name: Report a run
-description: Tell us how figma-from-code or figma-sync went on your project.
+description: Tell us how figma-from-code went on your project.
 labels: [run-report]
 body:
   - type: dropdown
-    id: skill
+    id: mode
     attributes:
-      label: Skill
-      options: [figma-from-code, figma-sync, both]
+      label: What you ran
+      options: [a first build, setup on an existing file, a sync or weekly check, moving onto a library]
     validations:
       required: true
   - type: input

@@ -16,7 +16,7 @@ private first.
 3. Run the checks before you push:
 
    ```bash
-   node --test test/*.test.js skills/*/scripts/*.test.js
+   node --test skills/*/scripts/*.test.js
    node scripts/check-repo.js
    ```
 
@@ -31,8 +31,6 @@ private first.
 - **SKILL.md is steps**, each ending with a "Done when" line the agent can check. Longer reference goes in
   `references/` and is linked from the step that needs it.
 - **Learned the hard way?** Add it to `references/build-rules.md` as one short rule, with the mistake it prevents.
-- **Shared copies:** `figma-sync` carries copies of `references/build-rules.md` and `templates/batch-brief.md` from
-  `figma-from-code`, so it can be installed on its own. Change both; a test checks they match.
 - **No project details**: no company names, file keys, ticket tools or fonts from your own project.
 - **House style**: plain, short sentences; no em or en dashes; ASCII diagrams, not Mermaid.
 

@@ -6,8 +6,8 @@
 
 **Build your Figma from your codebase.** Your agent rebuilds your mobile or web app in Figma from its code: every
 screen in light and dark with its loading, empty and error states, responsive web views, a design system of real
-components and variables, and a brand deck if you want one. [figma-sync](../figma-sync/) then keeps it updated as
-the code changes.
+components and variables, and a brand deck if you want one. Then it keeps the copy updated as the code changes, and
+checks it every week.
 
 With AI building the product, nobody draws every screen in Figma first. But Figma is still the best place to review
 with your team, find any screen, and make marketing assets. This gives you that file, from the code you already have.
@@ -17,22 +17,37 @@ component, and every screen updates.
 
 > Made by [Matthew Zammit](https://github.com/matthewzammit) while building the [Binderr](https://binderr.com) Wallet
 > app. We rebuilt the app this way in two days: about 716 screens in light and dark, 144 components (391 variants),
-> 81 icons and a 28-slide brand deck. These skills hold what worked and what went wrong, so you do not repeat our
+> 81 icons and a 28-slide brand deck. This skill holds what worked and what went wrong, so you do not repeat our
 > mistakes.
 
 ---
 
 ## Install
 
-Install both: figma-from-code builds the file, figma-sync keeps it updated. Follow [Install](../../README.md#install-30-seconds) in the main README, and pick both when
-it asks which skills you want.
-
-Or copy the two folders into `~/.claude/skills/` (for you) or `<your repo>/.claude/skills/` (for your team).
+Follow [Install](../../README.md#install-30-seconds) in the main README, and pick figma-from-code when it asks which
+skills you want. Or copy this folder into `~/.claude/skills/` (for you) or `<your repo>/.claude/skills/` (for your
+team).
 
 Then, in your app's repo, say "rebuild our app in Figma from the code", or type `/figma-from-code`
 (`/matthewzammit-skills:figma-from-code` when installed as a plugin). Claude reads your code first, then asks only what
 it cannot find out: your Figma file, what to build first, the default theme, which version of the app, your old
 designs, web widths, who reviews. It tests every font your code uses before it draws anything.
+
+> **Used figma-sync before?** It is now part of this skill. Your `figma-sync.json` and `figma-sync.config.js` keep
+> working. Type `/figma-from-code` where you typed `/figma-sync`, and change the skill name in your weekly routine's
+> prompt.
+
+## Ways to run it
+
+| You type | When | What happens |
+|---|---|---|
+| `/figma-from-code` | Once, to start | Asks a few questions, checks your setup, maps the product, builds it in Figma in batches while you review, then sets up keeping it updated. |
+| `/figma-from-code setup` | You already have a Figma copy, built by hand or before | Asks for your Figma link and a few choices, checks your fonts, adds a sync record (`figma-sync.json`), a diff script (`figma-diff.js`) and its config to your repo, and creates the weekly drift check if you say yes. If the product repo is read only for you, they go in another repo you own. |
+| `/figma-from-code` (or a PR number, or a branch) | After a change, or at each release | Lists what changed since the last sync, redraws it in every theme, reviews it, and records the new sync on a branch with a pull request. |
+| `/figma-from-code check` | Weekly, on a schedule | Finds the gaps, plans each one with a size, asks which to update, and waits. It changes nothing until you pick. |
+| `/figma-from-code adopt-library` | Your design team has a component library | Moves the mirror onto the library's components and variables, and lists where the code and the library differ. |
+
+With no argument it picks for you: a build when your repo has no sync record, an update when it has one.
 
 ## What you get
 
@@ -88,8 +103,8 @@ app with Claude, then rebuilt Figma from the code with every new page and compon
         |
   5. Batches, one area at a time, each reviewed against the running app
         |
-  6. figma-sync: a sync record, a diff, a weekly drift check,
-     and the build notes saved in your repo
+  6. Keeping it updated: a sync record, a diff, a weekly drift check
+     created for you, and the build notes saved in your repo
 ```
 
 **It asks before it builds.** Claude looks at your code first, says what it found ("an Expo app, 84 screens, light and
@@ -99,13 +114,6 @@ which version of the app to show, your old designs, web widths, and who reviews.
 **It catches the font problem early.** Claude's Figma tool cannot load a font that lives only on your computer (a
 licensed brand font, say). The skill tests every font your code uses before it draws anything, and tells you exactly
 what to set up: the font installed, the Claude in Chrome extension, and Figma open in that Chrome.
-
-## Two skills
-
-| Skill | When | What it does |
-|---|---|---|
-| `figma-from-code` | Once, for the first build | Asks a few questions, checks your setup, maps the product, then builds it in Figma in batches while you review. |
-| `figma-sync` | After a change, at each release, and weekly | Finds what changed in the code since the last sync, checks the Figma file's own rules, asks what to update, redraws it, and records the sync. |
 
 ## What you need first
 
@@ -146,15 +154,20 @@ helper code) are copied into your repo, so later updates can find what to change
 
 ## Keeping it updated
 
-A Figma copy of an app goes stale in a week. The `figma-sync` skill sets up three things in your repo:
+A Figma copy of an app goes stale in a week. After the build (or `setup`, for a file you already have), your repo
+holds three things:
 
 1. **A sync record** (`figma-sync.json`): the last commit Figma matches.
 2. **A diff script** (`figma-diff.js` with a small config): lists every screen, component and token changed since that
    commit, grouped by the Figma section that draws it, and any new screen no section covers.
-3. **A routine**: sync once per release, plus a **weekly drift check**. The drift check runs on a schedule, finds the
-   gaps (code changes and broken file rules), plans each one with a size, asks you which to update, and waits. It
-   changes nothing until you pick. See
-   [figma-sync/templates/drift-check-routine.md](../figma-sync/templates/drift-check-routine.md).
+3. **A routine**: sync once per release, plus a **weekly drift check**. Claude asks which day and time suit you
+   (Monday 10:00 unless you pick another), and creates the scheduled task for you when you say yes: on your computer
+   in the Claude desktop app, or in the cloud. The check finds the gaps, plans each one with a size, asks you which to
+   update, and waits. It changes nothing until you pick. The steps by hand are in
+   [templates/drift-check-routine.md](templates/drift-check-routine.md).
+
+Each check also reads the Figma file itself: every expected section and full-screen overlay exists, themes are set
+only where allowed, no helper layers are left behind, no text is left in the font stand-in, nothing overlaps.
 
 The rule for designers: the mirror pages show the product **as shipped**. Comment freely. Try ideas on the Proposals
 page. An idea reaches the mirror only after it ships in code.
@@ -162,18 +175,17 @@ page. An idea reaches the mirror only after it ships in code.
 ## What is in these folders
 
 ```
-skills/
-  figma-from-code/        the first build
-    SKILL.md
-    references/           build rules, web apps, the font problem, brand deck, checklist
-    templates/            batch brief, progress file
-    scripts/prelude.js    helpers to paste into each Figma script
-    font-swap-plugin/     a Figma desktop plugin, and a console version for Chrome
-  figma-sync/             keeping it updated (works on its own too)
-    SKILL.md
-    references/           setup questions and the diff, the file rules, build rules, the font problem
-    templates/            the weekly drift check routine, the batch brief
-    scripts/              figma-diff.js, an example config, tests
+skills/figma-from-code/
+  SKILL.md                picks the mode, and the rules for every mode
+  references/
+    build.md              the first build
+    setup.md              connect a Figma file: the record, the diff, the weekly check
+    sync.md               redraw what changed, and the weekly check
+    adopt-a-library.md    move the mirror onto a design team's library
+                          and the build rules, file rules, web apps, the font problem, brand deck, checklist
+  templates/              batch brief, progress file, the weekly drift check
+  scripts/                prelude.js for Figma scripts, figma-diff.js with an example config and tests
+  font-swap-plugin/       a Figma desktop plugin, and a console version for Chrome
 ```
 
 ## Limits
@@ -197,7 +209,7 @@ rebind sweep, pre-captured web references) were learned from them.
   annotated frames per state.
 - [awdr74100/figwright](https://github.com/awdr74100/figwright): an MCP server and skill for writing to Figma.
 - [Figma's own MCP skills](https://github.com/figma/mcp-server-guide): `figma-use`, `figma-generate-design` and
-  `figma-generate-library`, which these skills build on.
+  `figma-generate-library`, which this skill builds on.
 
 ## License
 

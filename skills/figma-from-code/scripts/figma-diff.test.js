@@ -1,4 +1,4 @@
-// Run with: node --test skills/figma-sync/scripts/*.test.js (or just `node --test` in this folder)
+// Run with: node --test skills/figma-from-code/scripts/*.test.js (or just `node --test` in this folder)
 const test = require('node:test');
 const assert = require('node:assert');
 const cfg = require('./figma-sync.config.example.js');
