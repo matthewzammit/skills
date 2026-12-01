@@ -4,7 +4,9 @@ A mirror file drifts by itself too: someone edits a mirror page, a helper layer 
 changes. Check each rule with read-only `use_figma` calls, one page per call (switch the page once per call). Report
 at most 20 violations per rule, then a count.
 
-Take the expected sections and overlays from `figma-diff.js --json` (`expectedSections`, `overlays`).
+Take the expected sections and overlays from `figma-diff.js --json` (`expectedSections`, `overlays`). Find pages,
+collections and modes by the ids in the build notes, not by name: names change, ids do not. With two mirrors, run
+these rules on each mirror's own pages.
 
 1. **Every expected section exists** on the screens pages (one page, or one per area; sections may be nested inside
    row or column sections). List the missing ones.

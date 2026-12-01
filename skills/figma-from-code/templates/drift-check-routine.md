@@ -28,19 +28,27 @@ Fill the `<...>`. Setup passes it to the scheduled task; by hand, paste it as th
 Run the weekly Figma drift check for <product>: use the figma-from-code skill with the argument "check".
 
 - Repo: <path or repo name>. Main branch: <main>. Figma file: <URL>.
+- Read <the repo's Figma guide> on origin/<main> first and follow it: it holds this file's ids, how we file tickets,
+  and anything else particular to us. When this prompt and the guide disagree, the guide wins; say so in the reply.
 - <If the product repo is read only for us: the record is in <record repo>; refresh the product snapshot at <path>
   first (<git fetch, or the archive for the latest commit>), then diff it with --config <config path>.>
 - Read-only until I pick: do not edit the Figma file, change code, commit or push in steps 1 to 3.
 - Write the record to <~/.claude/figma-drift/YYYY-MM-DD.md> (use the real date): the range checked, each check with
   its result, and the numbered plan.
-- <If we use a ticket tool: open one parent item named "Figma drift check, YYYY-MM-DD" and one ticket per numbered
-  item under it. Never reuse a previous week's parent.>
+- <If we use a ticket tool: create this run's parent first, named "Figma drift check, YYYY-MM-DD", then one ticket
+  per numbered item under it, with <how we file>. Never reuse a previous week's parent or a standing one.>
+- <If the repo mirrors two products (an app and its web version): check both records, one list, one parent, each
+  item naming its mirror.>
 - Reply with one numbered line per item (what drifted, the Figma section, size S/M/L, its ticket), then ask:
   "Which should I update? Numbers, 'all' or 'none'." Then stop and wait.
 - A clean week files nothing and replies "Figma drift check <date>: up to date".
-- When I pick: build only those, then mark the sync on a branch with a pull request only if every item was fixed.
-  Never merge.
+- When I pick: build only those, comment on and close their tickets, then mark each mirror's sync in a worktree of
+  its own, with a pull request, only if every item of that mirror was fixed. Never pull or switch branches in my
+  checkout. Never merge.
 ```
+
+Keep this prompt short. A rule or an id particular to your repo goes in the repo's Figma guide, where the team can
+read it and the next task finds it.
 
 ## Pause or test it
 
