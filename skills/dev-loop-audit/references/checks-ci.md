@@ -25,7 +25,10 @@ Check every proposed speed fix against these before it goes in the report. A fix
    "from the runs (guessed)", a push no workflow ran on is folded into the next one, so say holes may be missed. Say what reached the branch unchecked and for how long. A push
    is not a hole when a later successful CI run on the branch (in the window, or the first one after it) checked a
    commit that contains it (`git merge-base --is-ancestor`): `covered_by` names that commit and `covered_after_min`
-   says how long the code waited. A long wait (overnight) is worth a line, not a hole.
+   says how long the code waited. A long wait (overnight) is worth a line, not a hole. A merge queue run on the
+   pushed commit, or a pull request run on it or on the head its merge commit brings in, also counts. When CI runs
+   only on pull requests, a squash merge cannot be matched to its run: ci.txt says "holes not measured" and
+   `hole_unknown: true` marks those pushes. Report holes as not measured, not as zero.
 3. **Skipped by the workflow's own condition** (`status: skipped`): read the job's `if:`. Fine when it only skips
    commits that need no check (a version stamp right after a checked merge); a hole when it can skip real code.
 4. **Failures:** for each failed run, the cause from `gh run view <id> --log-failed` (the failed step is in
@@ -81,8 +84,8 @@ Check every proposed speed fix against these before it goes in the report. A fix
    setting chosen for a laptop shared with other work often ends up on CI this way. Time 1, 2 and 3 workers on the
    real runner, taking turns on ONE machine, each twice (a throwaway workflow on a branch that loops over the
    settings). Never compare settings across jobs or runs: hosted runners differ by CPU model, and the same suite ran
-   62 s on one and 106 s on another. Print the CPU model in every job (`grep -m1 'model name' /proc/cpuinfo`) and
-   compare main runs per CPU model. More workers than cores can win,
+   62 s on one and 106 s on another. Print the CPU model in every job (`grep -m1 'model name' /proc/cpuinfo` on a
+   Linux runner, `sysctl -n machdep.cpu.brand_string` on a macOS runner) and compare main runs per CPU model. More workers than cores can win,
    because a worker spends part of each file waiting on module loading and the transform cache. Set the CI value
    apart (Jest: `maxWorkers: process.env.CI ? N : '50%'`) so the laptop keeps its own. It is free: the job is the
    same, only shorter. Two things to time in the same matrix: coverage off (often costs less than expected) and a

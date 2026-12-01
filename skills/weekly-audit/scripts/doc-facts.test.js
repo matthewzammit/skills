@@ -1,7 +1,7 @@
 // Run with: node --test skills/weekly-audit/scripts/*.test.js
 const test = require('node:test');
 const assert = require('node:assert');
-const { slug, anchors, links, pathRefs, scriptRefs, checkDoc } = require('./doc-facts.js');
+const { slug, anchors, links, pathRefs, scriptRefs, checkDoc, isHistory, nearestPackage } = require('./doc-facts.js');
 
 test('slugs follow GitHub rules, repeats are numbered', () => {
   assert.strictEqual(slug('Hello, World! `x`'), 'hello-world-x');
@@ -47,4 +47,24 @@ test('checkDoc reports missing files, anchors, paths and scripts', () => {
 test('no package.json means no script checks; doc-check-ignore skips a line', () => {
   const got = checkDoc({ file: 'a.md', text: 'npm run x\n`src/y.ts` doc-check-ignore', exists: () => false, readDoc: () => null, roots: ['src'], scripts: null });
   assert.deepStrictEqual(got, []);
+});
+
+
+test('only clear history phrases skip a line; an ordinary "was" is still checked', () => {
+  assert.ok(isHistory('The old guide was removed.'));
+  assert.ok(isHistory('It was moved last week.'));
+  assert.ok(isHistory('Setup moved to docs/setup.md.'));
+  assert.ok(!isHistory('The build was slow, so read [the guide](guide.md).'));
+  assert.ok(!isHistory('Wait until CI passes.'));
+  const got = checkDoc({ file: 'a.md', text: 'This was the plan: [b](gone.md)\n', exists: () => false, readDoc: () => null, roots: [], scripts: null });
+  assert.deepStrictEqual(got.map((p) => p.what), ['link target gone.md does not exist']);
+});
+
+test('scripts come from the nearest package.json above the doc', () => {
+  const have = new Set(['package.json', 'apps/web/package.json']);
+  const exists = (p) => have.has(p);
+  assert.strictEqual(nearestPackage('apps/web/docs/a.md', exists), 'apps/web/package.json');
+  assert.strictEqual(nearestPackage('apps/api/README.md', exists), 'package.json');
+  assert.strictEqual(nearestPackage('README.md', exists), 'package.json');
+  assert.strictEqual(nearestPackage('docs/a.md', () => false), null);
 });

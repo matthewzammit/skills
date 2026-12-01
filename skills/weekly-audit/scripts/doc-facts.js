@@ -7,10 +7,13 @@
  * Over the tracked Markdown files (default: all of them) it reports:
  * - a relative link whose file does not exist, or whose #anchor matches no heading;
  * - a backticked repo path (it has a "/" and starts with a top-level tracked folder) that does not exist;
- * - `npm run <name>`, `pnpm run <name>` or `yarn <name>` where package.json has no such script.
+ * - `npm run <name>`, `pnpm run <name>` or `yarn <name>` where the nearest package.json above the doc (in a
+ *   monorepo, the package's own) has no such script. Other runners (make, just, cargo, poetry, bun, gradle) are not
+ *   checked.
  *
  * Links and paths inside code fences are skipped; commands inside fences are checked. A line that reads as history
- * ("was removed", "renamed", "no longer") and a line with `doc-check-ignore` are skipped.
+ * ("was removed", "renamed", "no longer", "moved to") and a line with `doc-check-ignore` are skipped. A plain "was"
+ * or "until" is not history: "The guide was short" is still checked.
  * Output is `file:line  what`, then a count. Run it from the repo root. It only reads, and it always exits 0:
  * it is an audit aid, not a gate.
  */
@@ -18,7 +21,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 
-const HISTORY = /\b(removed|deleted|retired|renamed|replaced|dropped|superseded|deprecated|was|were|used to|no longer|until|formerly|previously|moved)\b/i;
+const HISTORY =
+  /\b(removed|deleted|retired|renamed|replaced|dropped|superseded|deprecated|used to|no longer|formerly|previously|moved to)\b|\b(was|were)\s+(removed|renamed|moved|replaced|deleted|dropped|retired)\b/i;
 const IGNORE = 'doc-check-ignore';
 const YARN_BUILTINS = new Set(['add', 'audit', 'build', 'cache', 'config', 'create', 'dlx', 'dev', 'exec', 'global', 'help', 'info', 'init', 'install', 'link', 'list', 'login', 'logout', 'outdated', 'pack', 'publish', 'remove', 'run', 'set', 'start', 'test', 'unlink', 'up', 'upgrade', 'version', 'why', 'workspace', 'workspaces']);
 
@@ -169,6 +173,17 @@ function checkDoc({ file, text, exists, readDoc, roots, scripts }) {
  */
 const isArchived = (f) => f.split('/').some((seg) => /^_?archived?$/i.test(seg));
 
+/** The package.json nearest above a doc (its own folder first, then up to the repo root), or null. */
+function nearestPackage(file, exists) {
+  let dir = path.posix.dirname(file);
+  for (;;) {
+    const candidate = dir === '.' ? 'package.json' : `${dir}/package.json`;
+    if (exists(candidate)) return candidate;
+    if (dir === '.') return null;
+    dir = path.posix.dirname(dir);
+  }
+}
+
 const git = (args) => execFileSync('git', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 
 function main(argv) {
@@ -186,19 +201,25 @@ function main(argv) {
   const docs = listed.filter(
     (f) => /\.mdx?$/i.test(f) && !isArchived(f) && !exclude.some((e) => f === e || f.startsWith(`${e}/`)),
   );
-  let scripts = null;
-  if (fs.existsSync('package.json')) {
-    try {
-      scripts = new Set(Object.keys(JSON.parse(fs.readFileSync('package.json', 'utf8')).scripts ?? {}));
-    } catch {
-      scripts = null;
+  const scriptsByPackage = new Map();
+  const scriptsFor = (doc) => {
+    const pkg = nearestPackage(doc, (p) => fs.existsSync(p));
+    if (pkg === null) return null;
+    if (!scriptsByPackage.has(pkg)) {
+      try {
+        scriptsByPackage.set(pkg, new Set(Object.keys(JSON.parse(fs.readFileSync(pkg, 'utf8')).scripts ?? {})));
+      } catch {
+        scriptsByPackage.set(pkg, null);
+      }
     }
-  }
+    return scriptsByPackage.get(pkg);
+  };
   const exists = (p) => fs.existsSync(p);
   const readDoc = (p) => (fs.existsSync(p) && fs.statSync(p).isFile() ? fs.readFileSync(p, 'utf8') : null);
   let count = 0;
   for (const file of docs) {
     if (!fs.existsSync(file)) continue;
+    const scripts = scriptsFor(file);
     for (const p of checkDoc({ file, text: fs.readFileSync(file, 'utf8'), exists, readDoc, roots, scripts })) {
       console.log(`${p.file}:${p.line}  ${p.what}`);
       count += 1;
@@ -215,4 +236,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { slug, anchors, links, pathRefs, scriptRefs, checkDoc, isHistory };
+module.exports = { slug, anchors, links, pathRefs, scriptRefs, checkDoc, isHistory, nearestPackage };

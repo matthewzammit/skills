@@ -230,6 +230,20 @@ function skillOf(rec) {
   try { return String((JSON.parse(rec.input || '{}').skill) || '').split(':').pop(); } catch { return ''; }
 }
 
+/**
+ * Check commands by kind, across stacks: a package manager script (`npm`, `pnpm`, `yarn` or `bun`, with or without
+ * `run`), make, Gradle, Maven, dotnet, swift, xcodebuild, flutter, cargo, go, and the common Python, Ruby and PHP tools.
+ */
+const PM = '(?:npm|pnpm|yarn|bun)(?: run)?';
+const UPTO = '[^\\n|;&]*'; // the rest of one command: flags and task names before the one that matters
+const CHECK_RE = {
+  typecheck: new RegExp(`\\b(tsc|vue-tsc|mypy|pyright|${PM} (typecheck|type-check|tsc)|cargo check)\\b`),
+  lint: new RegExp(`\\b(eslint|biome (check|lint)|ruff|golangci-lint|rubocop|swiftlint|ktlint|detekt|${PM} lint|make lint|cargo clippy|go vet)\\b`
+    + `|gradlew\\b${UPTO}\\b(lint|ktlintCheck|detekt)`),
+  test: new RegExp(`\\b(jest|vitest|mocha|node --test|pytest|tox|rspec|phpunit|${PM} test|make (test|check)|dotnet test|swift test|flutter test|cargo test|go test)\\b`
+    + `|gradlew\\b${UPTO}(\\b(test|check)|Test\\b)|\\bmvnw?\\b${UPTO}\\b(test|verify)\\b|\\bxcodebuild\\b${UPTO}\\btest\\b`),
+};
+
 /** Tag one call. `rec` has the use and its result already merged in. */
 function tagCall(rec, cfg) {
   const tags = [];
@@ -312,10 +326,11 @@ function tagCall(rec, cfg) {
       // A pipe inside the push command itself; `> file`, `||` and a pipe after `;` or `&&` do not hide its exit code.
       if (/git push(?:(?!&&)[^\n|;])*\|(?!\|)/.test(bare)) add('piped_push');
     }
-    if (/\b(tsc|npm run typecheck|npm run type-check|vue-tsc|mypy|pyright)\b/.test(c)) add('typecheck');
-    if (/\b(eslint|npm run lint|biome (check|lint)|ruff|golangci-lint|rubocop|swiftlint|ktlint)\b/.test(c)) add('lint');
-    if (/\b(jest|vitest|npm (run )?test|pnpm test|yarn test|pytest|go test|cargo test|rspec|phpunit|mocha|node --test)\b/.test(c)) add('test');
-    if (/\b(npm (ci|install|i)|pnpm (i|install)|yarn( install)?|bun install|pip install|bundle install|poetry install)\b/.test(c) && !readonly) add('install');
+    if (CHECK_RE.typecheck.test(c)) add('typecheck');
+    if (CHECK_RE.lint.test(c)) add('lint');
+    if (CHECK_RE.test.test(c)) add('test');
+    // Bare `yarn` installs; `yarn test` does not.
+    if (/\b(npm (ci|install|i)|pnpm (i|install)|yarn( install)?(?=\s*($|[;&|)]))|bun install|pip install|bundle install|poetry install)\b/.test(c) && !readonly) add('install');
     if (isSleepOnly(c)) add('sleep_only');
     // Loops in the shell only: a heredoc body is a script for another language (a Python `while` is not a wait).
     const shellOnly = stripHeredocBodies(c);

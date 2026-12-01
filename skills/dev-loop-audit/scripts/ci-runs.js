@@ -26,7 +26,8 @@ const { parseArgs, windowFrom, loadConfig, run, repoRoot, median, p90, round, su
 
 const RUN_FIELDS = '{id, name, path, event, head_branch, head_sha, status, conclusion, run_attempt, created_at, run_started_at, updated_at, display_title, html_url}';
 const JOB_FIELDS = '{id, name, status, conclusion, created_at, started_at, completed_at, labels, run_attempt, steps: [.steps[]? | {name, conclusion, started_at, completed_at}]}';
-const NOT_CI = /announce|release|deploy|publish|pages|label|stale|notify|slack|tag|dependabot|codeql|greet|welcome|triage/i;
+// A word counts only at the start of a word (after a non-letter), so `tag` does not match inside "staging".
+const NOT_CI = /(?<![a-z])(announce|release|deploy|publish|pages|label|stale|notify|slack|tag|dependabot|codeql|greet|welcome|triage)/i;
 const FAILED = new Set(['failure', 'timed_out', 'startup_failure']);
 const STUCK_MS = 6 * 3600000;
 
@@ -224,11 +225,18 @@ function statusOf(runs) {
  * that has runs, which hides pushes no workflow ran on (a docs-only push, or code CI never saw).
  * isAncestor(tip, sha): is `tip` an ancestor of `sha` (`git merge-base --is-ancestor`). Without it, order in `commits`
  * decides, and a commit outside them is not a descendant.
+ * Runs on other events count too: a merge queue run (`merge_group`) on the pushed tip, and a pull request run on the
+ * tip itself or on the tip's second parent (the pull request head a merge commit brings in). secondParent(sha) gives
+ * that parent, or null. When CI runs only on pull requests (no push or merge queue run of a CI workflow), a squash
+ * merge cannot be matched to its run, so holes are not measured: `hole` stays false and `hole_unknown` is true.
  */
-function findHoles(commits, runs, ciNames, filters = {}, pushes = null, isAncestor = null) {
+function findHoles(commits, runs, ciNames, filters = {}, pushes = null, isAncestor = null, secondParent = null) {
   const order = new Map(commits.map((c, i) => [c.sha, i]));
   const descends = isAncestor || ((tip, sha) => order.has(tip) && order.has(sha) && order.get(tip) <= order.get(sha));
   const pushRuns = runs.filter((r) => r.event === 'push');
+  const queueRuns = runs.filter((r) => r.event === 'merge_group');
+  const prRuns = runs.filter((r) => r.event === 'pull_request' && ciNames.includes(r.name));
+  const prOnly = ciTrigger(runs, ciNames) === 'pull_request';
   const tips = pushes ? new Set(pushes.keys()) : new Set(pushRuns.map((r) => r.head_sha));
   const groups = [];
   let cur = [];
@@ -238,7 +246,13 @@ function findHoles(commits, runs, ciNames, filters = {}, pushes = null, isAncest
   }
   if (cur.length) groups.push({ commits: cur, tip: cur[cur.length - 1].sha, unpushed_run: true });
   for (const g of groups) {
-    const ciRuns = pushRuns.filter((r) => r.head_sha === g.tip && ciNames.includes(r.name));
+    const ciRuns = [...pushRuns, ...queueRuns].filter((r) => r.head_sha === g.tip && ciNames.includes(r.name));
+    if (prRuns.length && !ciRuns.some((r) => r.conclusion === 'success')) {
+      const heads = new Set([g.tip]);
+      const p2 = secondParent ? secondParent(g.tip) : null;
+      if (p2) heads.add(p2);
+      ciRuns.push(...prRuns.filter((r) => heads.has(r.head_sha)));
+    }
     // No CI workflow at all: every push is unchecked.
     g.status = ciNames.length ? statusOf(ciRuns) : 'no_ci';
     const files = [...new Set(g.commits.flatMap((c) => c.files || []))];
@@ -250,7 +264,7 @@ function findHoles(commits, runs, ciNames, filters = {}, pushes = null, isAncest
     g.runs = ciRuns.map((r) => ({ id: r.id, workflow: r.name, conclusion: r.conclusion || r.status }));
   }
   // The successful CI runs that can cover a push: those in the window, and the first one after it.
-  const greens = pushRuns.filter((r) => ciNames.includes(r.name) && r.conclusion === 'success').sort((a, b) => ms(a.created_at) - ms(b.created_at));
+  const greens = [...pushRuns, ...queueRuns].filter((r) => ciNames.includes(r.name) && r.conclusion === 'success').sort((a, b) => ms(a.created_at) - ms(b.created_at));
   const inWin = greens.filter((r) => r.in_window !== false);
   const lastIn = inWin.length ? ms(inWin[inWin.length - 1].created_at) : -Infinity;
   const firstAfter = greens.find((r) => r.in_window === false && ms(r.created_at) > lastIn);
@@ -259,6 +273,7 @@ function findHoles(commits, runs, ciNames, filters = {}, pushes = null, isAncest
     g.hole = false;
     // A skip is the workflow's own `if:` choosing not to check; it is listed apart, and the agent reads the condition.
     if (['passed', 'running', 'skipped'].includes(g.status) || g.watched_files === 0) continue;
+    if (prOnly) { g.hole_unknown = true; continue; }
     // Covered when a later successful CI run checked a commit that contains this push; a cancelled or red run does not.
     const cover = coverers.find((r) => ms(r.created_at) > ms(g.pushed_at) && r.head_sha !== g.tip && descends(g.tip, r.head_sha));
     if (cover) {
@@ -270,15 +285,29 @@ function findHoles(commits, runs, ciNames, filters = {}, pushes = null, isAncest
     tip: g.tip.slice(0, 8), commits: g.commits.length, first: g.commits[0].subject.slice(0, 70), pushed_at: g.pushed_at,
     status: g.status, files: g.files, watched_files: g.watched_files, watched_sample: g.watched_sample,
     hole: g.hole, covered_by: g.covered_by || null, covered_after_min: g.covered_after_min ?? null, unpushed_run: Boolean(g.unpushed_run), runs: g.runs,
+    ...(g.hole_unknown ? { hole_unknown: true } : {}),
   }));
 }
 
+/**
+ * Which event the CI workflows run on for the main branch: 'push' when any CI run is a push, else 'merge_group' (a
+ * merge queue), else 'pull_request', else 'none'.
+ */
+function ciTrigger(runs, ciNames) {
+  const ci = runs.filter((r) => ciNames.includes(r.name));
+  for (const e of ['push', 'merge_group', 'pull_request']) if (ci.some((r) => r.event === e)) return e;
+  return 'none';
+}
+
 /** Pick the workflows that check code: the config's list, or every workflow that ran on a push to the branch
- * except the ones whose name says they announce, release or deploy. */
+ * except the ones whose name says they announce, release or deploy. With none, the workflows that ran in a merge
+ * queue or on pull requests (CI that never runs on the branch itself), leaving out review bots too. */
 function pickCiWorkflows(runs, branch, given) {
   if (given && given.length) return given;
-  const names = [...new Set(runs.filter((r) => r.event === 'push' && r.head_branch === branch).map((r) => r.name))];
-  return names.filter((n) => !NOT_CI.test(n));
+  const pick = (rs) => [...new Set(rs.map((r) => r.name))].filter((n) => !NOT_CI.test(n));
+  const onPush = pick(runs.filter((r) => r.event === 'push' && r.head_branch === branch));
+  if (onPush.length) return onPush;
+  return pick(runs.filter((r) => ['merge_group', 'pull_request'].includes(r.event))).filter((n) => !REVIEW_BOT.test(n));
 }
 
 /** Billed and wasted (failed or cancelled) minutes per workflow name, for runs whose jobs were fetched. */
@@ -312,7 +341,8 @@ function summarize(runs, win, ciNames, holes, flakes, fixes = [], now = Date.now
     failed: inWin.filter((r) => FAILED.has(r.conclusion)).length,
     cancelled: inWin.filter((r) => r.conclusion === 'cancelled').length,
     flaky: new Set(flakes.map((f) => `${f.workflow}:${f.sha}`)).size,
-    holes: holes.filter((h) => h.hole).length,
+    // null when CI runs only on pull requests and some pushes could not be matched to a run: not measured, not zero.
+    holes: holes.some((h) => h.hole_unknown) ? null : holes.filter((h) => h.hole).length,
     skipped_pushes: holes.filter((h) => h.status === 'skipped' && h.watched_files > 0).length,
     main_commits: holes.reduce((a, g) => a + g.commits, 0),
     pushes: holes.length,
@@ -380,6 +410,8 @@ function reviewBots(runs) {
     };
   }).sort((a, b) => b.runs - a.runs);
 }
+
+const inWinRuns = (runs) => runs.filter((r) => r.in_window !== false);
 
 function ghJsonLines(text) {
   return text.split('\n').filter((l) => l.trim()).map((l) => JSON.parse(l));
@@ -449,7 +481,8 @@ function collect({ repo, branch, win, gh, git, workflowsGiven, withJobs = true, 
     if (!r) continue;
     try { filters[name] = pushFilters(git(['show', `origin/${branch}:${r.path}`])); } catch { /* workflow file moved */ }
   }
-  const branchRuns = runs.filter((r) => r.head_branch === branch);
+  // Runs on the branch, plus merge queue and pull request runs, which can check a pushed tip on another ref.
+  const branchRuns = runs.filter((r) => r.head_branch === branch || r.event === 'merge_group' || r.event === 'pull_request');
   const pushList = fetchPushes(gh, repo, branch, win);
   if (!pushList) log('warning: the activity API gave no pushes, so pushes are guessed from runs (docs-only pushes are hidden)');
   const known = new Map();
@@ -462,7 +495,10 @@ function collect({ repo, branch, win, gh, git, workflowsGiven, withJobs = true, 
     }
     return known.get(k);
   };
-  const holes = findHoles(commits, branchRuns, ciNames, filters, pushList, isAncestor);
+  const secondParent = (sha) => {
+    try { return git(['rev-parse', '--verify', '--quiet', `${sha}^2`]).trim() || null; } catch { return null; }
+  };
+  const holes = findHoles(commits, branchRuns, ciNames, filters, pushList, isAncestor, secondParent);
 
   const inWin = runs.filter((r) => r.in_window);
   const failures = inWin.filter((r) => FAILED.has(r.conclusion)).map((r) => ({
@@ -486,7 +522,7 @@ function collect({ repo, branch, win, gh, git, workflowsGiven, withJobs = true, 
   return {
     repo, branch, window: { from: win.from, to: win.to, start_utc: win.startIso, end_utc: win.endIso },
     rate_limit: { before: rate.remaining, after: JSON.parse(gh(['api', 'rate_limit', '--jq', '.resources.core'])).remaining },
-    summary: { ...summarize(runs, win, ciNames, holes, flakes, fixes, now), pushes_from: pushList ? 'activity API' : 'runs (guessed)' },
+    summary: { ...summarize(runs, win, ciNames, holes, flakes, fixes, now), pushes_from: pushList ? 'activity API' : 'runs (guessed)', ci_trigger: ciTrigger(inWinRuns(runs), ciNames) },
     speed: summarizeJobs(inWin),
     pr_cycle: pr.value, pr_cycle_error: pr.error, review_bots: reviewBots(inWin),
     failures, cancelled, flakes, holes, stuck_runs: stuckRuns(inWin, now), path_filter_use: filterUse,
@@ -503,7 +539,11 @@ function text(out) {
     `runs ${s.runs} (CI workflows ${s.ci_workflows.join(', ') || 'none found'}: ${s.ci_runs}); by conclusion ${JSON.stringify(s.by_conclusion)}`,
     `by workflow ${JSON.stringify(s.by_workflow)}`,
     ...(s.ci_workflows.length ? [] : [`NO CI: no workflow that checks code ran on ${out.branch} in the window, so every push is unchecked (${s.main_commits} commits). Check that the workflow files are pushed and that Actions is on.`]),
-    `failed ${s.failed}, cancelled ${s.cancelled}, flaky ${s.flaky}, holes ${s.holes}, skipped by the workflow's own condition ${s.skipped_pushes} (${s.main_commits} commits on ${out.branch} in ${s.pushes} pushes, from the ${s.pushes_from}; ${s.pushes_no_run_filtered} changed only paths CI ignores)`,
+    ...(s.ci_trigger === 'pull_request' ? [s.holes == null
+      ? 'CI runs on pull requests only; holes not measured (a push counts as checked only when a pull request run was on its tip or on the head its merge commit brings in, and some were not).'
+      : 'CI runs on pull requests only; every push matched a pull request run on its tip or on the head its merge commit brings in.'] : []),
+    ...(s.ci_trigger === 'merge_group' ? ['CI runs in a merge queue, not on pushes; a merge queue run on the pushed commit counts as its check.'] : []),
+    `failed ${s.failed}, cancelled ${s.cancelled}, flaky ${s.flaky}, holes ${s.holes ?? 'not measured'}, skipped by the workflow's own condition ${s.skipped_pushes} (${s.main_commits} commits on ${out.branch} in ${s.pushes} pushes, from the ${s.pushes_from}; ${s.pushes_no_run_filtered} changed only paths CI ignores)`,
     `CI run wall (successful): median ${s.run_median_s} s, p90 ${s.run_p90_s} s; queue median ${s.queue_median_s} s`,
     ...(s.fix_splits || []).map((f) => `  around fix ${f.name} (${f.at}): before median ${f.before.median_s} s, p90 ${f.before.p90_s} s (${f.before.n} runs); after median ${f.after.median_s} s, p90 ${f.after.p90_s} s (${f.after.n} runs)`),
     `stuck (queued or in progress over 6 h): ${s.stuck_queued}${(out.stuck_runs || []).length ? `, runs ${out.stuck_runs.map((r) => r.run).join(', ')}` : ''}`,
@@ -549,4 +589,4 @@ if (require.main === module) {
   try { main(); printElapsed(); } catch (e) { console.error(e.message); printElapsed(); process.exit(1); }
 }
 
-module.exports = { billedByWorkflow, stuckRuns, text, SETUP_STEP, fetchPushes, utcDays, rateFor, billedMinutes, runWall, criticalPath, summarizeJobs, findFlakes, pushFilters, fileTriggers, statusOf, findHoles, pickCiWorkflows, summarize, collect, prCycle, fetchPrCycle, reviewBots };
+module.exports = { ciTrigger, billedByWorkflow, stuckRuns, text, SETUP_STEP, fetchPushes, utcDays, rateFor, billedMinutes, runWall, criticalPath, summarizeJobs, findFlakes, pushFilters, fileTriggers, statusOf, findHoles, pickCiWorkflows, summarize, collect, prCycle, fetchPrCycle, reviewBots };

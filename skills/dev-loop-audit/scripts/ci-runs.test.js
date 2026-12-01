@@ -1,7 +1,7 @@
 // Run with: node --test skills/dev-loop-audit/scripts/*.test.js
 const test = require('node:test');
 const assert = require('node:assert');
-const { billedByWorkflow, stuckRuns, text, summarize, SETUP_STEP, utcDays, billedMinutes, criticalPath, findFlakes, pushFilters, fileTriggers, findHoles, pickCiWorkflows, summarizeJobs, collect, prCycle, fetchPrCycle, reviewBots } = require('./ci-runs.js');
+const { ciTrigger, billedByWorkflow, stuckRuns, text, summarize, SETUP_STEP, utcDays, billedMinutes, criticalPath, findFlakes, pushFilters, fileTriggers, findHoles, pickCiWorkflows, summarizeJobs, collect, prCycle, fetchPrCycle, reviewBots } = require('./ci-runs.js');
 const { windowFrom } = require('./common.js');
 
 const at = (min) => new Date(Date.UTC(2026, 9, 20, 10, 0) + min * 60000).toISOString().replace('.000', '');
@@ -117,6 +117,50 @@ test('pickCiWorkflows leaves out announce, release and deploy workflows', () => 
   const runs = [runOf(1, 'a'), runOf(2, 'a', { name: 'Deploy preview' }), runOf(3, 'a', { name: 'Tests', head_branch: 'feat' })];
   assert.deepStrictEqual(pickCiWorkflows(runs, 'main'), ['CI']);
   assert.deepStrictEqual(pickCiWorkflows(runs, 'main', ['Tests']), ['Tests']);
+});
+
+test('pickCiWorkflows matches its skip words at the start of a word only', () => {
+  const runs = ['Tests on staging', 'Tag release', 'auto_deploy', 'Lint'].map((name, i) => runOf(i, 'a', { name }));
+  assert.deepStrictEqual(pickCiWorkflows(runs, 'main'), ['Tests on staging', 'Lint']);
+});
+
+test('pickCiWorkflows falls back to pull request and merge queue workflows when none ran on a push', () => {
+  const runs = [runOf(1, 'a', { name: 'Tests', event: 'pull_request', head_branch: 'feat' }),
+    runOf(2, 'a', { name: 'Claude review', event: 'pull_request', head_branch: 'feat' }),
+    runOf(3, 'a', { name: 'Queue', event: 'merge_group', head_branch: 'gh-readonly-queue/main/pr-1' })];
+  assert.deepStrictEqual(pickCiWorkflows(runs, 'main'), ['Tests', 'Queue']);
+  assert.strictEqual(ciTrigger(runs, ['Tests', 'Queue']), 'merge_group');
+  assert.strictEqual(ciTrigger(runs, ['Tests']), 'pull_request');
+  assert.strictEqual(ciTrigger([runOf(4, 'a')], ['CI']), 'push');
+});
+
+test('holes: a merge queue run on the pushed tip counts as its check', () => {
+  const c = (sha) => ({ sha, date: at(0), subject: `commit ${sha}`, files: ['src/a.ts'] });
+  const runs = [runOf(1, 'a1', { event: 'merge_group', head_branch: 'gh-readonly-queue/main/pr-1' }),
+    runOf(2, 'b1', { event: 'merge_group', head_branch: 'gh-readonly-queue/main/pr-2', conclusion: 'failure' })];
+  const pushes = new Map([['a1', at(5)], ['b1', at(10)]]);
+  const by = Object.fromEntries(findHoles([c('a1'), c('b1')], runs, ['CI'], {}, pushes).map((g) => [g.tip, g]));
+  assert.strictEqual(by.a1.status, 'passed');
+  assert.strictEqual(by.b1.hole, true);
+});
+
+test('holes: with CI on pull requests only, a merge is matched by its pull request head, and the rest is not measured', () => {
+  const c = (sha) => ({ sha, date: at(0), subject: `commit ${sha}`, files: ['src/a.ts'] });
+  const runs = [runOf(1, 'h1', { event: 'pull_request', head_branch: 'feat' }), runOf(2, 'zz', { event: 'pull_request', head_branch: 'other' })];
+  const pushes = new Map([['m1', at(5)], ['s1', at(10)]]);
+  const groups = findHoles([c('m1'), c('s1')], runs, ['CI'], {}, pushes, null, (sha) => (sha === 'm1' ? 'h1' : null));
+  const by = Object.fromEntries(groups.map((g) => [g.tip, g]));
+  assert.strictEqual(by.m1.status, 'passed'); // merge commit whose second parent is the tested head
+  assert.strictEqual(by.s1.hole, false); // a squash merge: no run to match, so not counted as a hole
+  assert.strictEqual(by.s1.hole_unknown, true);
+  const win = windowFrom({ from: '2026-10-20', to: '2026-10-21' });
+  const s = summarize(runs.map((r) => ({ ...r, in_window: true })), win, ['CI'], groups, []);
+  assert.strictEqual(s.holes, null);
+  const out = { repo: 'o/r', branch: 'main', window: { from: 'a', to: 'b' }, rate_limit: {}, summary: { ...s, ci_trigger: 'pull_request' },
+    failures: [], cancelled: [], flakes: [], holes: groups, path_filter_use: {}, speed: {}, long_jobs: [] };
+  assert.match(text(out), /CI runs on pull requests only; holes not measured/);
+  assert.match(text(out), /holes not measured, skipped/);
+  assert.doesNotMatch(text(out), /NO CI/);
 });
 
 test('collect reads gh and git through the functions it is given', () => {

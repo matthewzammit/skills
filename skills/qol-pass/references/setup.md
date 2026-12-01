@@ -55,8 +55,9 @@ Done when: the person has approved the bar.
 Ask only what is left, with the question tool if you have one (at most 4 questions), each with your
 recommendation first:
 
-1. **Where records go:** `.qol-pass/` in the repo, git-ignored (recommended: it stays beside the code), or
-   `~/.claude/qol-pass/<repo>/` (outside the repo: nothing to ignore).
+1. **Where records go:** `.qol-pass/` in the repo, git-ignored except `passes.md` (recommended: it stays beside the
+   code, and the log of passes travels with the repo, so `next` on another machine does not repeat a section), or
+   `~/.claude/qol-pass/<repo>/` (outside the repo: nothing to ignore, but the log stays on this machine).
 2. **Tickets:** does the team track work in a tool (GitHub Issues, Linear, Jira)? If so, how you file to
    it: a CLI (`gh issue create`, `linear`), an API script the repo already has, or the person files from your list.
 3. **Test accounts:** which account or data to sign in with, if the product needs one. Look first for a demo or
@@ -68,8 +69,8 @@ Done when: every question is answered.
 
 ## 4. Write the config
 
-`<records>/config.json`. With records in `.qol-pass/`, add `.qol-pass/` to `.gitignore` in the same pull request
-as the bar. Keys:
+`<records>/config.json`. With records in `.qol-pass/`, add `.qol-pass/*` and `!.qol-pass/passes.md` to
+`.gitignore` in the same pull request as the bar, and commit `passes.md`. Keys:
 
 ```json
 {
@@ -80,7 +81,12 @@ as the bar. Keys:
     "mobile": "npm run ios",
     "web": "npm run dev, then http://localhost:3000"
   },
-  "devices": { "mobile": "iPhone SE and the largest iPhone", "web": "320, 768 and 1440 px wide" },
+  "devices": { "mobile": "the smallest and the largest phone", "web": "320, 768 and 1440 px wide" },
+  "drive": {
+    "mobile": "simulator tool: screenshot, tap, type all work; no accessibility tree",
+    "web": "browser tool: screenshot, click, type and accessibility snapshot all work"
+  },
+  "analytics": null,
   "themes": ["light", "dark"],
   "testAccount": "the seed user in README, 'Getting started'",
   "readOnly": false,
@@ -89,5 +95,10 @@ as the bar. Keys:
 ```
 
 Start the product once with `run` and open the first screen, so the first pass does not begin with a broken setup.
+Then, with what this session has, take one screenshot, tap or click one control, and type into one field. Try in
+this order: a simulator or browser tool in this session, then `adb shell input` and `adb exec-out screencap` for
+Android, then Maestro, Appium or Playwright if the repo has them. Write what worked, and what did not, in `drive`.
+A step no tool can do goes under "Not tested" in each pass. `analytics` stays `null` unless the team names a source
+of usage numbers.
 
-Done when: the config exists, and the product starts with it.
+Done when: the config exists, the product starts with it, and `drive` says how screenshots, taps and typing work.

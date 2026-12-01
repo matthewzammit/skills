@@ -1,6 +1,10 @@
 // Run with: node --test skills/verify-setup/scripts/*.test.js
 const test = require('node:test');
 const assert = require('node:assert');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { execFileSync } = require('node:child_process');
 const lib = require('./verify-lib.js');
 
 test('globToRegex handles **, *, ? and braces', () => {
@@ -70,6 +74,27 @@ test('mergeConfig defaults provenTokens to the full token', () => {
 test('configPaths order: env, repo, home', () => {
   const p = lib.configPaths('/r/app', { VERIFY_CONFIG: '/x.json' }, '/h');
   assert.deepStrictEqual(p, ['/x.json', '/r/app/.verify/config.json', '/h/.claude/verify-setup/app/config.json']);
+});
+
+test('configPaths keys the home config on the main worktree when given', () => {
+  const p = lib.configPaths('/r/app-wt', {}, '/h', '/r/app');
+  assert.strictEqual(p[0], '/r/app-wt/.verify/config.json');
+  assert.strictEqual(p[1], '/h/.claude/verify-setup/app/config.json');
+});
+
+test('mainWorktree finds the main checkout from a linked worktree', () => {
+  const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'verify-wt-')));
+  const main = path.join(base, 'app');
+  const g = (args, cwd) => execFileSync('git', args, { cwd, stdio: 'ignore' });
+  fs.mkdirSync(main);
+  g(['init', '-q'], main);
+  g(['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-q', '--allow-empty', '-m', 'x'], main);
+  g(['worktree', 'add', '-q', path.join(base, 'app-feature')], main);
+  const wt = path.join(base, 'app-feature');
+  assert.strictEqual(fs.realpathSync(lib.mainWorktree(wt)), main);
+  assert.strictEqual(fs.realpathSync(lib.mainWorktree(main)), main);
+  assert.strictEqual(lib.mainWorktree(path.join(base, 'nope')), path.join(base, 'nope'));
+  fs.rmSync(base, { recursive: true, force: true });
 });
 
 test('parseArgs reads flags and values', () => {

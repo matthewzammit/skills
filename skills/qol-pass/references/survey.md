@@ -3,8 +3,9 @@
 Walk the running product. Note the screen and the steps to reach each finding. A pass from code alone says so in
 its first line.
 
-Use a simulator or emulator for mobile, and a browser for web. Judge each finding against the bar, and write it in
-the format of [finding.md](finding.md).
+Use a simulator or emulator for mobile, and a browser for web, driven with the tools the config's `drive` names
+(setup tested them). A step those tools cannot do goes under "Not tested" with what a person should try, not under
+"checked, fine". Judge each finding against the bar, and write it in the format of [finding.md](finding.md).
 
 ## 1. Behaviour
 Looking for: what each tap or click does, where Back goes, and what a double tap or a slow network does.
@@ -19,8 +20,11 @@ Looking for: what each tap or click does, where Back goes, and what a double tap
 Looking for: a state with no way out or no next step (empty, error, finished, offline).
 - Reach each empty, error, finished and offline state. Each needs a control that moves the person forward or back.
 - Mobile: open each dialog and sheet. Confirm it can be dismissed and its buttons are visible at the largest text size.
-- Mobile offline: Android `adb shell svc wifi disable` and `adb shell svc data disable`. iOS simulator: turn off the
-  Mac's Wi-Fi, since the simulator shares the host network.
+- Offline, without cutting your own connection: the simulator shares the host's network, so never turn off the
+  computer's Wi-Fi. Use the app's own offline switch or a debug proxy if it has one. iOS simulator on macOS: Network
+  Link Conditioner with a profile at 100% packet loss. Android: `adb shell svc wifi disable` and
+  `adb shell svc data disable`, or the emulator's Extended controls. Web: see below. Otherwise ask the person to
+  take the device offline, and wait.
 - Web: set the network to Offline in devtools, then load a page. Right-click a request in the Network tab and block it
   to force an error state.
 - Web: Tab into each modal. Escape should close it, and focus should return to the control that opened it.
@@ -83,15 +87,18 @@ Looking for: press feedback, confirmations, transitions and Reduce Motion behavi
 
 ## 8. Accessibility
 Looking for: names a screen reader reads, target sizes, focus order, contrast and text size.
-- Mobile: turn on VoiceOver (iOS Settings > Accessibility > VoiceOver) or TalkBack, and swipe through each screen.
-  Listen for a role and a name that says the thing. Listen for state (busy, dimmed) and for errors being spoken.
-  Record what you heard, not "checked".
-- Mobile: measure targets with Xcode Accessibility Inspector or Android Accessibility Scanner. Minimum 44pt iOS, 48dp
-  Android. Neighbouring hit areas should not overlap.
+- Read the accessibility tree, since you cannot hear a screen reader. Web: the browser tool's accessibility snapshot,
+  or Playwright's. Android: `adb shell uiautomator dump`, then read the file it writes. iOS: the simulator tool's
+  accessibility tree, if this session has one. Check each control has a role and a name that says the thing, and
+  that state (busy, dimmed) and errors are exposed. Mark these findings "from the accessibility tree".
+- Targets: read each control's frame from the tree or the layout. Minimum 44pt iOS, 48dp Android. Neighbouring hit
+  areas should not overlap.
+- Under "Not tested", ask a person to listen with a screen reader: VoiceOver (iOS Settings > Accessibility, or
+  Cmd+F5 on macOS), TalkBack on Android, NVDA or Narrator on Windows, Orca on Linux. Spoken order, announcements
+  and errors read aloud need a person.
 - Web: put the mouse away. Use Tab, Shift+Tab, Enter, Space and Escape through the whole section.
   Check visible focus, a Tab order that follows reading order, and no keyboard trap.
-- Web: read the accessibility tree in devtools, or use a screen reader (VoiceOver with Cmd+F5 on macOS). Check names,
-  roles and the heading outline. Targets are at least 24px.
+- Web: in the accessibility tree, check names, roles and the heading outline. Targets are at least 24px.
 - Both: measure contrast in each theme against the composited background. Text 4.5:1. Large text and UI parts 3:1.
   Browser devtools show the ratio in the colour picker.
 - Both: confirm status is never colour alone, and that icon-only controls have a name.

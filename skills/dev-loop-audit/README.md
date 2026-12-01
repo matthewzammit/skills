@@ -23,8 +23,10 @@ Most audits look only at CI. Time lost in one area often shows up in another, so
 
 ## Install
 
-Follow [Install](../../README.md#install-30-seconds) in the main README, and pick dev-loop-audit when it asks which skills you want. It works in Claude Code,
-Cursor, Codex and other agents.
+Follow [Install](../../README.md#install-30-seconds) in the main README, and pick dev-loop-audit when it asks which skills you want. It is
+built for Claude Code: the steps use its skill folder path (`${CLAUDE_SKILL_DIR}`), its Agent tool for the two loops
+and its scheduler for the weekly run, and the agent time part reads its transcripts. In another agent, run the
+scripts in `scripts/` by hand with Node for the CI and hooks numbers, and follow the steps yourself.
 
 ## Run it
 
@@ -302,10 +304,11 @@ a known item never reads as one the last run missed. Each report also keeps what
 
 ## What it needs
 
-- An agent that runs skills, in the repo. For the agent time part: Claude Code, on the machine where you work (its
-  transcripts live there). Other agents get CI and hooks only.
-- `gh` signed in, for GitHub Actions. GitLab CI and other CI systems are not covered yet. Code review in another
-  tool (Linear Diffs, say) is fine: the pull requests and their runs stay on GitHub.
+- Claude Code, in the repo, on the machine where you work (its transcripts live there). Other agents can run the
+  scripts by hand and get CI and hooks only.
+- `gh` signed in, for GitHub Actions. GitLab CI and other CI systems are not covered yet: without GitHub, the audit
+  records CI as "not checked" and still covers hooks and agent time. Code review in another tool is fine: the pull
+  requests and their runs stay on GitHub.
 - Node 18 or newer. The scripts have no dependencies and do not install anything.
 
 ## The weekly run

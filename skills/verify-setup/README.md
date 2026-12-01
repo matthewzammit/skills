@@ -29,8 +29,8 @@ Without it you read every diff. With it you say what "done" means and look at th
 
 ## Install
 
-Follow [Install](../../README.md#install-30-seconds) in the main README, and pick verify-setup when it asks which skills you want. It works in Claude Code,
-Cursor, Codex and other agents.
+Follow [Install](../../README.md#install-30-seconds) in the main README, and pick verify-setup when it asks which skills you want. Setup runs
+in Claude Code. Once installed, the stamp, the hook and the scripts work with any agent that makes git commits.
 
 ## Run it
 

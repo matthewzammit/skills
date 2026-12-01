@@ -22,7 +22,8 @@ rules file, which every brief opens with.
 
 ## 0. Setup (first run, or `setup`)
 
-The config is `~/.claude/code-quality-review/<repo>/config.json` (`<repo>` is the repo's name on GitHub). If there is
+The config is `~/.claude/code-quality-review/<repo>/config.json` (`<repo>` is the repo's name on its code host,
+the last part of the remote's path, or the folder name when there is no remote). If there is
 none, or `$ARGUMENTS` is `setup`, follow [references/setup.md](references/setup.md). Stop there if the argument was
 `setup`. With `resume`, read the newest run's tracker and go to the first phase not ticked in its "Phases" list.
 
@@ -121,4 +122,4 @@ the merges made stale, add a row to the run log (`<records>/run-log.md`), and ca
 Done when: the tracker's unit table has no unit without a final state, and the run log row is written.
 
 Lessons from earlier runs, each with the mistake it prevents: [references/lessons.md](references/lessons.md). Stack
-notes (React Native, web, backend): [references/stacks.md](references/stacks.md).
+notes (React Native, web, backend, Android, Python, Go, Rust, JVM): [references/stacks.md](references/stacks.md).

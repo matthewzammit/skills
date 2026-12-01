@@ -39,9 +39,11 @@ Ask these every run, in one message, each with a pick. They decide everything af
   in the command.
 - **Output**: findings only (a report, tickets and big-item plans, no code), or fix.
 - **Who merges**: "PRs only, I merge", "merge in batches after my yes" (pick), or "merge as they pass". With "PRs
-  only", a unit that builds on an earlier fix waits for that merge, so the run pauses at each wave. Every PR
-  conflicts on shared version files; merging locally with the repo's merge steps resolves them, a web merge button
-  does not.
+  only", a unit that builds on an earlier fix waits for that merge, so the run pauses at each wave. How the lead
+  merges: the way the repo normally does (its code host's merge button or merge queue), so branch protection and
+  required checks still apply. Only when the config's `commit.changelogAndVersion` is set (not "none") does every
+  PR conflict on the shared version files; then merge locally with the config's `merge` steps, which resolve them,
+  and say that a local merge skips the host's protection, so the full gate runs before each push.
 - **Reasoned assumptions**: when the person is away, make them, keep moving, and list them in the tracker. A unit
   whose choice needs the person's yes (removing something agreed, a new design value) waits; never built on a guess.
 

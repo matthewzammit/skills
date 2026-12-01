@@ -1,7 +1,7 @@
 # Stack notes
 
 Read the section for the repo's stack during setup, and paste its relevant lines into the briefs. React Native first:
-that is where this skill was proven.
+that is where this skill was proven. The other sections are shorter starting points; add what a run teaches you.
 
 ## React Native (and Expo)
 
@@ -16,6 +16,8 @@ that is where this skill was proven.
   timer chains, `cancelled` cleanups, stored flags (secure storage, async storage), query `enabled` conditions, the
   route as state, and native state mirrored in JS (foreground, keyboard, permissions, biometrics).
 - Dead code: `npx knip`. False positives: config plugins, bundler and PostCSS config, scripts loaded by path.
+- Survey extras (React and TypeScript): effects with wrong dependencies, stale closures, `any`, non-null `!`
+  assertions, a tappable control with no accessibility label, a user action with no analytics event.
 
 **Builders**
 - Render tests: `@testing-library/react-native`, mocking only the edges. Assert order at the moment of the side
@@ -50,6 +52,7 @@ that is where this skill was proven.
 - Events to add to the list: the back and forward buttons, a reload mid-flow, two tabs open, a slow third-party
   script.
 - Dead code: `npx knip`, or `ts-prune` on older setups.
+- Survey extras with React and TypeScript: the same as React Native's.
 
 ## Backend
 
@@ -60,3 +63,46 @@ that is where this skill was proven.
   with their own expiry.
 - Security: authorisation on every route (not only authentication), secrets in logs, input reaching a query or shell.
 - Dead code: `vulture` (Python), `staticcheck` (Go), `knip` (Node).
+
+## Android (native)
+
+- Tests: `./gradlew test` for unit tests; `./gradlew connectedAndroidTest` on a running emulator for device tests.
+- Dead code: `./gradlew lint` (its `UnusedResources` check), and the `usage.txt` R8 writes for a release build
+  (`-printusage`): code it removed as unreachable.
+- App checks on an emulator: start one with `emulator -avd <name>`, install with `adb install -r <apk>`, launch with
+  `adb shell am start -W -n <package>/<activity>`. Drive it with `adb shell input tap <x> <y>` and
+  `adb shell input text`, read the screen with `adb shell uiautomator dump`, and save a screenshot with
+  `adb exec-out screencap -p > shot.png`.
+- State machines hide in: activity and fragment lifecycles, saved instance state, `ViewModel` flags, process death
+  and restore.
+
+## Python
+
+- Tests: `pytest` (with `-x` to stop at the first failure). Types, if the repo uses them: `mypy` or `pyright`.
+- Dead code: `vulture`. False positives: functions called by a framework (routes, fixtures, signal handlers).
+- App checks: run the CLI with the changed option, or start the service and call the changed endpoint; the output
+  and logs are the evidence.
+- Survey extras: a mutable default argument, a bare `except:`, `Any` or a missing type on outside data.
+
+## Go
+
+- Tests: `go test ./...`, and `go test -race ./...` for anything concurrent.
+- Dead code: `staticcheck ./...` (its unused checks), or `deadcode` from the Go tools.
+- App checks: `go run ./cmd/<name>` with the changed flag, or start the service and call the changed endpoint.
+- Survey extras: an error ignored with `_`, a goroutine with no way to stop, `interface{}` or `any` on outside data.
+
+## Rust
+
+- Tests: `cargo test`. Lint: `cargo clippy`.
+- Dead code: the compiler's own `dead_code` warnings (look for `#[allow(dead_code)]` hiding them), and
+  `cargo machete` for unused dependencies.
+- App checks: `cargo run` with the changed option, or start the service and call the changed endpoint.
+- Survey extras: `unwrap()` or `expect()` on outside data, `unsafe` with no comment on why it holds.
+
+## JVM (Java, Kotlin)
+
+- Tests: `./gradlew test` or `mvn test`.
+- Dead code: no single standard tool. Use the IDE's unused declaration inspection run from the command line, or
+  `-printusage` from R8 or ProGuard on an app build. Kotlin: `detekt` reports unused private members.
+- App checks: `./gradlew run` (or the framework's run task) and call the changed endpoint, or run the jar.
+- Survey extras: a caught exception that is dropped, `!!` in Kotlin on outside data, a raw type or unchecked cast.

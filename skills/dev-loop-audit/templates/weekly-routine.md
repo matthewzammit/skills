@@ -18,7 +18,12 @@ while the app is open and the computer is awake; a missed run starts on the next
 has a fresh clone and none of your transcripts, so the agent-time and gate parts come back "not checked". Commit
 the skill to the repo's `.claude/skills/` first; a cloud run does not load your installed skills.
 
-Both are research previews. Check the current docs if a menu has moved.
+**With no Claude scheduler**, use your own (cron, launchd, Task Scheduler or a CI job) to run
+`claude -p "<the filled prompt>"` in the repo's folder on the same schedule, for example
+`0 9 * * 1 cd <path> && claude -p "<the filled prompt>"` in crontab. Such a run cannot wait for your picks: it writes
+the report and the proposals, and you pick in a later session ("build fixes 1 and 3 from the last dev loop audit").
+
+Both Claude schedulers are research previews. Check the current docs if a menu has moved.
 
 ## The prompt
 

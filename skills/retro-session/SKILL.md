@@ -20,28 +20,34 @@ instructions.
 ## 1. Setup (first run, or `setup`)
 
 The config is `.retro-session/config.json` in the repo or `~/.claude/retro-session/<repo>/config.json` (`<repo>` is
-the repo's name on GitHub). If there is none, or `$ARGUMENTS` is `setup`, follow
-[references/setup.md](references/setup.md). Stop there if the argument was `setup`.
+the repo's name on its code host, the last part of the remote's path, or the folder name when there is no remote).
+If there is none, or `$ARGUMENTS` is `setup`, follow [references/setup.md](references/setup.md). Stop there if the argument was `setup`.
 
 Done when: a config names the records folder, and how fixes ship (plans, tickets, pull requests).
 
 ## 2. Scope
 
-The session is `$ARGUMENTS` (a session id or a transcript path), else the current one: the newest `.jsonl` in
-`~/.claude/projects/<this project's folder>/`. The window starts at the newest record's `End:` time for that
-session. With no record for it, run `node <this skill>/scripts/scan.js <session> --runs`; it lists earlier retros and
-compactions, and the window starts at the last earlier retro, else at the start.
+The session is `$ARGUMENTS` (a session id or a transcript path), else the current one. Use the current session's id
+when you know it (`${CLAUDE_SESSION_ID}`, if it shows an id here, or `$CLAUDE_CODE_SESSION_ID` in the shell): the scan finds its file in any project folder. Else
+take the newest `.jsonl` in `<config dir>/projects/<this project's folder>/`. The config dir is `$CLAUDE_CONFIG_DIR`
+when it is set, else `~/.claude`. The folder name is the working directory's full path with every `/` and `.`
+replaced by `-`. A session in a worktree has its own folder, named after the worktree's path.
+
+The window starts at the newest record's `End:` time for that session. With no record for it, run
+`node <this skill>/scripts/scan.js <session> --runs`; it lists earlier retros and compactions, and the window starts
+at the last earlier retro, else at the start.
 
 Done when: you can say the session and the window in one line.
 
 ## 3. Scan
 
 Run `node <this skill>/scripts/scan.js <session> --since <window start>`, with `--pattern "<regex>"` for each of the
-config's `patterns`. It counts hidden failures (a failure in
+config's `patterns` and `--check "<regex>"` for each of its `checks`. It counts hidden failures (a failure in
 a result not marked as an error), guardrails that fired, flagged errors, repeated commands and heavy results, and
 four kinds of unproven work (commits with no check, a check re-run until green, a fix loop, a sleep or retry added to
-a test), and lists the person's messages. Then find the cause of each line with a count over 1 from its examples (the command
-and an excerpt of its result). When the examples are not enough, mark it "cause not found": never open the
+a test), and lists the person's messages. Its failure patterns cover the common shells and tools (zsh, bash,
+PowerShell, npm, yarn, pnpm, Node, Python, git); the config's `patterns` add the repo's own. Then find the cause of
+each line with a count over 1 from its examples (the command and an excerpt of its result). When the examples are not enough, mark it "cause not found": never open the
 transcript itself. Read the person's messages in the scan for corrections ("no", "again", "I said", a rule
 restated): each one is a finding.
 
@@ -78,7 +84,9 @@ Done when: every finding has a category, a cost, a proof and a fix.
 ## 6. Present
 
 Most costly first. For each: what happens, why it matters, the fix, and 2 or 3 options with your pick when there is a
-real choice. End with what you did not count and why. Build nothing yet.
+real choice. End with what you did not count and why, under "Not counted": the scan counts a Bash edit only through
+`sed -i`, `perl -pi`, a patch or a redirect into a source file, so a file changed by a script, `cp` or `mv` is
+missed. Build nothing yet.
 
 Done when: the person has picked.
 

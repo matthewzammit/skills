@@ -1,7 +1,8 @@
-// Run with: node --test skills/retro-session/scripts/*.test.js
+// Run from this skill's folder with: node --test scripts/*.test.js
 const test = require('node:test');
 const assert = require('node:assert');
-const { newState, addRecord, summary, redact } = require('./scan.js');
+const path = require('node:path');
+const { newState, addRecord, summary, redact, defaultProjectsDir } = require('./scan.js');
 
 const use = (id, command, ts = '2026-10-30T10:00:00Z') => ({
   type: 'assistant',
@@ -27,7 +28,7 @@ test('a zsh glob failure counts as hidden, even when the result is not marked as
 });
 
 test('stop-hook messages that differ only by numbers group as one guardrail', () => {
-  const stop = (n) => ({ type: 'user', timestamp: '2026-10-30T10:00:00Z', message: { content: `Stop hook feedback:\nClickUp check: PR #${n} is open` } });
+  const stop = (n) => ({ type: 'user', timestamp: '2026-10-30T10:00:00Z', message: { content: `Stop hook feedback:\nTicket check: PR #${n} is open` } });
   const s = scan([stop(391), stop(392), stop(398)]);
   assert.strictEqual(s.guardrails.length, 1);
   assert.strictEqual(s.guardrails[0].count, 3);
@@ -52,8 +53,8 @@ test('a replayed history counts each call once, and --since drops what came befo
 });
 
 test('the same command 3 times is a repeat; subagent records are left out', () => {
-  const s = scan([use('a', 'npm run sim:shot'), use('b', 'npm run sim:shot'), use('c', 'npm run sim:shot'), { ...use('d', 'npm run sim:shot'), isSidechain: true }]);
-  assert.deepStrictEqual(s.repeats, [{ command: 'npm run sim:shot', count: 3 }]);
+  const s = scan([use('a', 'npm run build'), use('b', 'npm run build'), use('c', 'npm run build'), { ...use('d', 'npm run build'), isSidechain: true }]);
+  assert.deepStrictEqual(s.repeats, [{ command: 'npm run build', count: 3 }]);
 });
 
 test('secrets are masked', () => {
@@ -211,4 +212,93 @@ test('a replayed history counts unproven work once', () => {
   assert.strictEqual(s.uncheckedCommits[0].count, 1);
   assert.strictEqual(s.rerunsUntilGreen[0].count, 1);
   assert.strictEqual(s.testSleeps[0].count, 1);
+});
+
+// Finding earlier retros, so --runs can start the window after the last one.
+const runsOf = (records) => {
+  const st = newState();
+  for (const r of records) addRecord(st, r);
+  return st.runs.map((r) => r.kind);
+};
+const command = (name) => ({ type: 'user', timestamp: '2026-10-30T10:00:00Z', message: { content: `<command-name>${name}</command-name>` } });
+const skill = (name) => ({
+  type: 'assistant',
+  timestamp: '2026-10-30T10:00:00Z',
+  message: { content: [{ type: 'tool_use', id: `s-${name}`, name: 'Skill', input: { skill: name } }] },
+});
+
+test('a retro started by a slash command, a plugin command or the Skill tool is found', () => {
+  assert.deepStrictEqual(runsOf([command('/retro')]), ['retro']);
+  assert.deepStrictEqual(runsOf([command('/some-plugin:retro-session')]), ['retro']);
+  assert.deepStrictEqual(runsOf([skill('retro-session')]), ['retro']);
+  assert.deepStrictEqual(runsOf([skill('some-plugin:retro-session')]), ['retro']);
+  assert.deepStrictEqual(runsOf([command('/review'), skill('qol-pass'), skill('retro-session-notes')]), []);
+});
+
+test('common check commands and the config checks clear an edit before a commit', () => {
+  const commitAfter = (cmd, opts) => scan([edit('e', 'src/a.ts'), use('t', cmd), result('t', 'ok'), use('c', 'git commit -m "x"'), result('c', 'ok')], opts).uncheckedCommits.length;
+  for (const cmd of ['bundle exec rake test', 'vendor/bin/phpunit', 'deno test', 'npx nx test web', 'turbo run lint', 'bazel test //...', 'mix test', 'sbt test', './gradlew test', 'mvn verify', 'dotnet test', 'swift test', 'flutter test', 'cargo test', 'go test ./...', 'pytest -q']) {
+    assert.strictEqual(commitAfter(cmd), 0, cmd);
+  }
+  assert.strictEqual(commitAfter('bin/qa --fast'), 1);
+  assert.strictEqual(commitAfter('bin/qa --fast', { checks: ['^bin/qa\\b'] }), 0);
+});
+
+test('a re-run until green is found for a check named only in the config', () => {
+  const s = scan([use('t1', 'bin/qa'), result('t1', 'fail', true), use('t2', 'bin/qa'), result('t2', 'ok')], { checks: ['^bin/qa\\b'] });
+  assert.strictEqual(s.rerunsUntilGreen[0].what, 'bin/qa');
+});
+
+test('a Bash command that edits a source file makes the next commit unchecked', () => {
+  const unchecked = (cmd) => scan([use('e', cmd), result('e', 'ok'), use('c', 'git commit -m "x"'), result('c', 'ok')]).uncheckedCommits.length;
+  for (const cmd of [
+    "sed -i '' 's/a/b/' src/a.ts",
+    "perl -pi -e 's/a/b/' lib/x.rb",
+    'apply_patch <<EOF\n*** Begin Patch\n*** End Patch\nEOF',
+    'git apply fix.patch',
+    "cat > src/new.ts <<'EOF'\nexport const a = 1 > 0;\nEOF",
+    'echo "x" >> src/list.py',
+    'printf x | tee src/a.go',
+  ]) {
+    assert.strictEqual(unchecked(cmd), 1, cmd);
+  }
+});
+
+test('output sent to /dev/null, a temp file, a log or a doc, and a heredoc body, are not edits', () => {
+  const unchecked = (cmd) => scan([use('e', cmd), result('e', 'ok'), use('c', 'git commit -m "x"'), result('c', 'ok')]).uncheckedCommits.length;
+  for (const cmd of [
+    'npm ls > /dev/null 2>&1',
+    'node x.js > /tmp/out.json',
+    'npm run dev > dev.log &',
+    'echo hi >> notes.md',
+    "sed -i '' 's/a/b/' README.md",
+    'git apply --check fix.patch',
+    "cat <<'EOF'\nif (a > b.ts) {}\nEOF",
+    'ls | tee files.txt',
+  ]) {
+    assert.strictEqual(unchecked(cmd), 0, cmd);
+  }
+});
+
+test('yarn, pnpm, Node and Windows shell failures are counted', () => {
+  const out = [
+    'error Command failed with exit code 1.',
+    ' ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL  web@1.0.0 test: `jest`',
+    'Error: boom\n    at main (/a.js:1:1)\n\nNode.js v20.11.0',
+    "'foo' is not recognized as an internal or external command,",
+    '    + CategoryInfo          : ObjectNotFound: (foo:String) [], CommandNotFoundException',
+  ].join('\n');
+  const s = scan([use('a', 'yarn test; pnpm -r test; node a.js; foo'), result('a', out)]);
+  assert.deepStrictEqual(s.silentFailures.map((f) => f.what).sort(), [
+    'Node uncaught error',
+    'PowerShell error',
+    'command not found (Windows)',
+    'pnpm error',
+    'yarn error',
+  ]);
+});
+
+test('transcripts live under $CLAUDE_CONFIG_DIR when it is set, else under ~/.claude', () => {
+  assert.strictEqual(defaultProjectsDir({}, '/home/a'), path.join('/home/a', '.claude', 'projects'));
+  assert.strictEqual(defaultProjectsDir({ CLAUDE_CONFIG_DIR: '/cfg' }, '/home/a'), path.join('/cfg', 'projects'));
 });

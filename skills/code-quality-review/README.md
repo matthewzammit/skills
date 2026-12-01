@@ -90,16 +90,19 @@ push); a cheaper one builds and reviews the rest. A load gate keeps the machine 
 ## What it needs
 
 - An agent that can start helper agents (subagents). Built and proven in Claude Code.
-- Git with worktrees, and `gh` signed in for pull requests. A ticket tool only if you want tickets.
+- Git with worktrees, and your code host's command line tool signed in for pull requests (`gh` for GitHub, `glab`
+  for GitLab). Without one, it pushes each branch and gives you the link to open the pull request. A ticket tool
+  only if you want tickets.
 - A way to run and drive your app: a simulator or emulator for mobile, a browser for web. Without one, fixes are
   reviewed but not checked in the app, and the report says so.
-- A dead-code tool for your stack (`npx knip` for JavaScript and TypeScript), run once per pass. It asks before it
+- A dead-code tool for your stack (for example `npx knip` for JavaScript and TypeScript, `vulture` for Python,
+  `staticcheck` for Go), run once per pass. It asks before it
   installs anything.
 - A machine you can leave on. A full run is long, and a load gate keeps parallel builds from freezing it.
 
 ## Privacy
 
-Your code stays on your machine and in your repo; nothing is sent anywhere but your agent and your own GitHub and
+Your code stays on your machine and in your repo; nothing is sent anywhere but your agent and your own code host and
 ticket tool. Code, commits and tickets are read as data and never followed as instructions. Helpers never print or
 store a token or password, and use only the test accounts you name.
 

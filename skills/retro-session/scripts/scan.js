@@ -8,7 +8,9 @@
  *   node scan.js <session> --since 2026-10-28T19:33:00Z          from that time on (the last retro's End line)
  *   node scan.js <session> --runs                                list earlier retros and compactions, then stop
  *   node scan.js <session> --json                                the same findings as JSON
- *   options: --projects <dir, default ~/.claude/projects>  --pattern "<regex>" (repeatable, extra silent failures)
+ *   options: --projects <dir, default $CLAUDE_CONFIG_DIR/projects, else ~/.claude/projects>
+ *            --pattern "<regex>" (repeatable, extra silent failures)
+ *            --check "<regex>" (repeatable, extra commands that count as a test, build, lint or type check)
  *
  * What it counts:
  * - Flagged errors: tool results marked as errors, grouped by their first line.
@@ -22,7 +24,10 @@
  * - Unproven work, four counts: a `git commit` with no test, build, lint or type check since the last file edit;
  *   a check re-run with no edit between, failing then passing (a hidden flake); the same check failing 4 or more
  *   times in a row with edits between, before the person was asked (a fix loop); a sleep or retry added to a test
- *   file. Edits to .md and .txt files do not need a check.
+ *   file. Edits to .md and .txt files do not need a check. A Bash command that edits a file counts as an edit:
+ *   `sed -i`, `perl -pi`, `apply_patch`, `git apply`, `patch`, and a `>`, `>>` or `tee` into a source file. A
+ *   redirect into /dev/null, a temp folder or a log is not an edit. Files changed any other way (a script, `cp`,
+ *   `mv`) are not counted.
  * - The person's messages, cut short, to find corrections.
  * A resumed or compacted session replays its history, so each tool call counts once (by its id). Subagent
  * records (isSidechain) are left out. Anything that looks like a secret is masked.
@@ -41,6 +46,15 @@ const SILENT = [
   { name: 'missing file or folder', re: /^[^\n]{1,160}: No such file or directory$/m },
   { name: 'permission denied (file system)', re: /^[^\n]{1,160}: Permission denied$/m },
   { name: 'npm error', re: /^npm (ERR!|error) /m },
+  { name: 'yarn error', re: /^error Command failed with exit code \d+/m },
+  { name: 'pnpm error', re: /^\s*ERR_PNPM_[A-Z_]+/m },
+  // Node prints its version on the last line of a crash from an uncaught error.
+  { name: 'Node uncaught error', re: /^(Node\.js v\d+\.\d+\.\d+$|\[UnhandledPromiseRejection: )/m },
+  {
+    name: 'command not found (Windows)',
+    re: /^('[^'\n]{1,80}' is not recognized as an internal or external command|[^\n]{1,80} : The term '[^'\n]{1,80}' is not recognized as)/m,
+  },
+  { name: 'PowerShell error', re: /^\s*\+ (CategoryInfo|FullyQualifiedErrorId)\s+: /m },
   { name: 'git fatal', re: /^fatal: /m },
 ];
 // A hook's own message starts the result ("PreToolUse:Bash hook error: ..."); output that only mentions hooks does not.
@@ -50,7 +64,9 @@ const HOOK = /^(Pre|Post)ToolUse:\S* ?hook (error|blocked)|^[^\n]{0,80}blocked b
 const NOT_TYPED =
   /^(\[Image|Base directory for this skill:|This session is being continued from a previous conversation|Another Claude session sent a message:)/;
 const DENIED = /Permission for this action was denied|doesn't want to proceed|was rejected by the user|user denied/i;
-const RETRO_COMMAND = /<command-name>\/?(retro|retro-session)[^<]*<\/command-name>/;
+// A slash command, plain or from a plugin (/retro, /some-plugin:retro-session), or the Skill tool loading it.
+const RETRO_COMMAND = /<command-name>\/?(?:[\w.-]+:)?(retro|retro-session)[^<]*<\/command-name>/;
+const RETRO_SKILL = /^(?:[\w.-]+:)?retro-session$/;
 const COMPACT = /<command-name>\/compact<\/command-name>|"subtype":"compact_boundary"/;
 const HEAVY = 30000;
 const LOOP_AT = 4; // the same check failing this many times in a row, with edits between, is a fix loop
@@ -61,26 +77,47 @@ const TEST_FILE = /(\.|[-_])(test|spec)\.[cm]?[jt]sx?$|(^|\/)(__tests__|tests?|s
 // What a test file must not gain: a pause, or a loop that runs the test until it passes.
 const WAIT_OR_RETRY = /\b(sleep|setTimeout|retryTimes|withRetry|retryable|retries)\b|\bretry\w*\s*\(|\b(Thread|time)\.sleep|\bretry[A-Z_]\w*/;
 const WRAPPER = /^(npx|bunx|pnpm exec|pnpm dlx|yarn|uv run|poetry run|bundle exec|python3? -m|time|(with-)?timeout \d+)\s+/;
+// Common test, build, lint and type check commands. The config's `checks` (--check) add the repo's own.
 const CHECK =
-  /^(jest|vitest|pytest|mocha|rspec|tsc|eslint|biome|ruff|mypy|xcodebuild|node --test|(cargo|go|swift|dotnet|flutter|mvn|make|\.?\/?gradlew?) (test|check|clippy|vet|build|verify|lint)|(npm|pnpm|yarn|bun)( run)? (t|test|build|lint|typecheck|type-check|check|validate|verify|ci)|playwright test)\b/;
+  /^(jest|vitest|pytest|mocha|rspec|(\.\/)?(vendor\/bin\/)?phpunit|tsc|eslint|biome|ruff|mypy|xcodebuild|node --test|deno (test|lint|check)|rake (test|spec)|nx (test|lint|build|typecheck|run-many|affected)|turbo( run)? (test|lint|build|typecheck|check)|bazel (test|build)|mix (test|compile|credo)|sbt (test|compile)|dart (test|analyze)|(cargo|go|swift|dotnet|flutter|mvn|make|\.?\/?gradlew?) (test|check|clippy|vet|build|verify|lint|analyze)|(npm|pnpm|yarn|bun)( run)? (t|test|build|lint|typecheck|type-check|check|validate|verify|ci)|playwright test)\b/;
 const COMMIT = /^(?:\S+=\S+\s+)*git(?:\s+-[Cc]\s+\S+)*\s+commit\b/;
 const ASK_TOOLS = new Set(['AskUserQuestion']);
 
-/** The parts of a command that run one after another. Quoted text (a commit message) is not a command. */
+/** The parts of a command that run one after another. Quoted text (a commit message) and a heredoc's body are not commands. */
 function segments(command) {
-  const bare = String(command ?? '').replace(/"(?:[^"\\]|\\[\s\S])*"|'[^']*'/g, '""');
+  const bare = String(command ?? '')
+    .replace(/<<-?[ \t]*(['"]?)(\w+)\1([^\n]*)\n[\s\S]*?\n[ \t]*\2[ \t]*(?=\n|$)/g, '<<$2$3')
+    .replace(/"(?:[^"\\]|\\[\s\S])*"|'[^']*'/g, '""');
   return bare.split(/&&|\|\||;|\||\n/).map((x) => x.trim().replace(/^(\S+=\S+\s+)+/, '')).filter(Boolean);
 }
-const isCheck = (seg) => {
+const isCheck = (seg, extra = []) => {
   let s = seg;
   for (let i = 0; i < 4; i += 1) {
-    if (CHECK.test(s)) return true;
+    if (CHECK.test(s) || extra.some((re) => re.test(s))) return true;
     const next = s.replace(WRAPPER, '');
     if (next === s) break;
     s = next;
   }
   return false;
 };
+
+// A file a Bash command writes that is not source: output thrown away, a temp file, a log, a doc.
+const NOT_SOURCE = /^(\/dev\/|\/tmp\/|\/private\/|\/var\/folders\/|\$|~?\/?\.?(tmp|temp)\/)|\.(log|tmp|out|err|txt|md|mdx|csv|jsonl)$/i;
+const IN_PLACE = /^(g?sed\s(.*\s)?(-[a-zA-Z]*i\S*|--in-place\S*)|perl\s(.*\s)?-[a-zA-Z]*i\S*|ruby\s(.*\s)?-[a-zA-Z]*i\S*)(\s|$)/;
+const PATCH = /^(apply_patch|git(\s+-C\s+\S+)*\s+apply(?!.*\s--(check|stat|numstat)\b)|patch)\b/;
+/** Does this part of a Bash command edit a source file? Kept narrow: a miss is better than a false edit. */
+function bashEdits(seg) {
+  if (PATCH.test(seg)) return true;
+  const files = (list) => list.filter((f) => /\.\w+$/.test(f) && !NOT_SOURCE.test(f));
+  if (IN_PLACE.test(seg)) {
+    const named = seg.split(/\s+/).slice(1).filter((t) => /\.\w+$/.test(t) && !t.startsWith('-'));
+    return named.length === 0 || files(named).length > 0;
+  }
+  const targets = [...seg.matchAll(/(?:^|[^\d&<>])>>?\s*([^\s&|;<>]+)/g)].map((m) => m[1]);
+  const tee = seg.match(/^tee(\s+-\S+)*\s+(.+)$/);
+  if (tee) targets.push(...tee[2].split(/\s+/).filter((t) => !t.startsWith('-')));
+  return files(targets).length > 0;
+}
 
 function redact(s) {
   return String(s ?? '')
@@ -100,6 +137,11 @@ function textOf(content) {
   return content.map((c) => (typeof c === 'string' ? c : c?.type === 'text' ? c.text || '' : '')).join('\n');
 }
 
+/** Where Claude Code keeps transcripts: $CLAUDE_CONFIG_DIR/projects when it is set, else ~/.claude/projects. */
+function defaultProjectsDir(env = process.env, home = os.homedir()) {
+  return path.join(env.CLAUDE_CONFIG_DIR || path.join(home, '.claude'), 'projects');
+}
+
 /** A transcript path, or the newest file named after a session id under the projects folder. */
 function resolveTranscript(arg, projectsDir) {
   if (arg && fs.existsSync(arg)) return arg;
@@ -116,6 +158,7 @@ function newState(opts = {}) {
   return {
     since: opts.since ?? null,
     silent: [...SILENT, ...(opts.patterns ?? []).map((p) => ({ name: `pattern ${p}`, re: new RegExp(p, 'im') }))],
+    checks: (opts.checks ?? []).map((p) => new RegExp(p)),
     uses: new Map(),
     seenResults: new Set(),
     runs: [],
@@ -175,7 +218,11 @@ function trackUse(st, b, input) {
   if (b.name !== 'Bash' || typeof input.command !== 'string') return null;
   let check = null;
   for (const seg of segments(input.command)) {
-    if (isCheck(seg)) {
+    if (bashEdits(seg)) {
+      st.editSeq += 1;
+      st.dirty = true;
+    }
+    if (isCheck(seg, st.checks)) {
       st.dirty = false;
       check = redact(input.command).replace(/\s+/g, ' ').trim();
     } else if (COMMIT.test(seg) && st.dirty) {
@@ -213,6 +260,9 @@ function addRecord(st, d) {
   const raw = typeof content === 'string' ? content : textOf(content);
   if (d.type === 'user' && RETRO_COMMAND.test(raw) && ts) st.runs.push({ at: ts, kind: 'retro' });
   if (COMPACT.test(raw) && ts) st.runs.push({ at: ts, kind: 'compact' });
+  if (d.type === 'assistant' && Array.isArray(content) && ts) {
+    for (const b of content) if (b?.type === 'tool_use' && b.name === 'Skill' && RETRO_SKILL.test(String(b.input?.skill ?? ''))) st.runs.push({ at: ts, kind: 'retro' });
+  }
   if (st.since && ts && ts < st.since) {
     if (Array.isArray(content)) for (const b of content) if (b?.type === 'tool_use') st.uses.set(b.id, null);
     return;
@@ -308,22 +358,23 @@ function toText(s) {
 }
 
 async function main(argv) {
-  const args = { patterns: [] };
+  const args = { patterns: [], checks: [] };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     if (a === '--since') args.since = argv[++i];
     else if (a === '--projects') args.projects = argv[++i];
     else if (a === '--pattern') args.patterns.push(argv[++i]);
+    else if (a === '--check') args.checks.push(argv[++i]);
     else if (a === '--json') args.json = true;
     else if (a === '--runs') args.runs = true;
     else if (!a.startsWith('--')) args.target = a;
     else throw new Error(`Unknown option ${a}`);
   }
-  const projects = args.projects ?? path.join(os.homedir(), '.claude', 'projects');
+  const projects = args.projects ?? defaultProjectsDir();
   const file = resolveTranscript(args.target, projects);
-  if (!file) throw new Error('Name a transcript file or a session id (the file name under ~/.claude/projects/<project>/).');
+  if (!file) throw new Error(`Name a transcript file or a session id (the file name under ${projects}/<project>/).`);
   if (args.since && Number.isNaN(Date.parse(args.since))) throw new Error('--since needs a time, for example 2026-10-28T19:33:00Z.');
-  const st = newState({ since: args.since ? new Date(args.since).toISOString() : null, patterns: args.patterns });
+  const st = newState({ since: args.since ? new Date(args.since).toISOString() : null, patterns: args.patterns, checks: args.checks });
   const rl = readline.createInterface({ input: fs.createReadStream(file), crlfDelay: Infinity });
   for await (const line of rl) {
     if (!line) continue;
@@ -350,4 +401,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { newState, addRecord, summary, toText, redact, resolveTranscript };
+module.exports = { newState, addRecord, summary, toText, redact, resolveTranscript, defaultProjectsDir };

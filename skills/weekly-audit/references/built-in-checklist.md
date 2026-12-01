@@ -62,7 +62,7 @@ when tickets are on, so the person sees it.
 The check above reads only docs next to changed code. A doc nobody edits is never read again, and it drifts as the
 code around it moves. So each run also re-reads a few docs the range did not change:
 
-- **Which:** run `scripts/pick-docs.js` (see SKILL.md step 3). It takes the config's `docsRotation.count`
+- **Which:** run `<this skill>/scripts/pick-docs.js` (see SKILL.md step 3). It takes the config's `docsRotation.count`
   (default: enough to re-read every doc in about 16 runs, never under 3; 3 a run never finished a round of a
   large docs set) from `docsRotation.docs` (default every tracked Markdown file outside the records folder): docs
   never re-read first, oldest last commit first, then the ones re-read longest ago. A doc's last commit is not a

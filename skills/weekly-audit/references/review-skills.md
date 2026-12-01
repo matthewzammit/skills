@@ -21,8 +21,8 @@ author's open source skill, and its page shows its security checks. The weekly a
 
 ## Where each source was checked
 
-Each author and repo below was read from the local skills lock file (`~/.agents/.skill-lock.json`), and each skill
-page on skills.sh was opened, on 2026-10-28.
+On 2026-10-28 the author of this skill read each source below from their own skills lock file, and opened each
+skill's page on skills.sh. You do not need a lock file; skills.sh is the source to trust.
 
 | Skill | Lock file source | Listed on skills.sh |
 |---|---|---|
@@ -50,6 +50,8 @@ person before they install it.
   repo with readable copy or docs.
 - **A repo with no UI** (an API or a library): `vibe-security` and `no-ai-slop` only. The design skills have
   nothing to review.
+- **Another stack** (Flutter, native iOS or Android, a desktop app): `vibe-security` still applies. Tell the person
+  to look on skills.sh for a review skill for that platform; never install one yourself.
 
 Fewer, well-matched skills beat a long list. Each installed skill costs one agent per run, and a skill that never
 finds anything on this repo is a cost with no return. Review the config's `skills` every few months and move the
