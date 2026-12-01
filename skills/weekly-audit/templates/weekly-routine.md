@@ -6,6 +6,9 @@ and never posts anywhere you did not approve.**
 
 ## Schedule it
 
+Setup creates it for you when you say yes ([../references/setup.md](../references/setup.md), step 4). These are
+the steps by hand, for when that cannot run.
+
 **On your computer** (recommended: your installed review skills, your `gh` sign-in and your ticket tool are all
 here): in the Claude desktop app, open the Code tab, then Scheduled, then New task. Under Advanced settings, turn
 on "Only on this computer", pick your repo's folder, set it to Weekly (for example Monday 09:00), paste the prompt
@@ -21,7 +24,7 @@ Both are research previews. Check the current docs if a menu has moved.
 
 ## The prompt
 
-Fill the `<...>` and paste it as the task's prompt.
+Fill the `<...>`. Setup passes it to the scheduled task; by hand, paste it as the task's prompt.
 
 ```
 Run /weekly-audit on <repo path>.

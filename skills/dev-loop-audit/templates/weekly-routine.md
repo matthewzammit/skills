@@ -6,6 +6,9 @@ session, and it builds only what you picked.
 
 ## Schedule it
 
+Setup creates it for you when you say yes ([../references/setup.md](../references/setup.md), step 4). These are
+the steps by hand, for when that cannot run.
+
 **On your computer** (recommended: the transcripts are here, and so is your `gh` sign-in): in the Claude desktop
 app, open the Code tab, then Scheduled, then New task. Under Advanced settings, turn on "Only on this computer", pick
 your repo's folder, set it to Weekly (for example Monday 09:00), paste the prompt below, and create it. It runs
@@ -19,7 +22,7 @@ Both are research previews. Check the current docs if a menu has moved.
 
 ## The prompt
 
-Fill the `<...>` and paste it as the task's prompt.
+Fill the `<...>`. Setup passes it to the scheduled task; by hand, paste it as the task's prompt.
 
 ```
 Run the weekly dev loop audit for <repo>: use the dev-loop-audit skill for last week.

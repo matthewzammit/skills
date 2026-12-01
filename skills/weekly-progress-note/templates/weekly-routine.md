@@ -5,6 +5,9 @@ never posts.** You read it, edit it, send it yourself, and paste back what you s
 
 ## Schedule it
 
+Setup creates it for you when you say yes ([../references/setup.md](../references/setup.md), step 4). These are
+the steps by hand, for when that cannot run.
+
 In the Claude desktop app, open the Code tab, then Scheduled, then New task. Under Advanced settings, turn on "Only
 on this computer", pick your repo's folder, set it to Weekly (for example Monday 09:00), paste the prompt below,
 and create it. It runs while the app is open and the computer is awake; a missed run starts on the next launch.
@@ -17,7 +20,7 @@ Both are research previews. Check the current docs if a menu has moved.
 
 ## The prompt
 
-Fill the `<...>` and paste it as the task's prompt.
+Fill the `<...>`. Setup passes it to the scheduled task; by hand, paste it as the task's prompt.
 
 ```
 Draft this week's progress note for <repo>: use the weekly-progress-note skill for last week.

@@ -38,7 +38,8 @@ recommendation first:
    Either way the next run reads the last record for where to start.
 3. **Tickets:** does the team track work in a tool (GitHub Issues, Linear, Jira)? If so, how you file to
    it: a CLI (`gh issue create`, `linear`), an API script the repo already has, or the person files from the
-   record. Then the weekly schedule: now (recommended), later, or never.
+   record. Then the weekly run: which day and time (recommend Monday 09:00, local time), and where it runs: on
+   this computer (recommended) or in the cloud. Or not now.
 4. **Fixes:** off (recommended to start) or on. On means a draft pull request for each finding that has one clear
    fix; a person reviews and merges every one. See [fix-rules.md](fix-rules.md).
 
@@ -65,7 +66,7 @@ Keys:
   "tickets": { "tool": "github", "how": "gh issue create --label weekly-audit" },
   "fixes": false,
   "summary": { "postTo": null },
-  "routine": "weekly, Monday 09:00, this computer"
+  "routine": { "schedule": "Mon 09:00", "where": "this computer", "taskId": "weekly-audit-<repo>" }
 }
 ```
 
@@ -80,6 +81,7 @@ Keys:
   branch, never from a change under review.
 - `docsRotation`: how many unchanged docs each run re-reads in full (`count`; the default covers every doc in about 16 runs, never under 3 a run; `0` turns it off), and
   where its docs live (`docs`, folders or files; default every tracked Markdown file outside the records folder).
+- `routine`: the weekly task setup created (step 4), or `{ "declined": "YYYY-MM-DD" }`.
 - `summary.postTo`: where the summary goes besides the chat (a Slack channel, an issue). `null` keeps it in the
   chat. Even when set, the person approves the exact text before it is sent.
 
@@ -87,4 +89,29 @@ Done when: the config exists.
 
 ## 4. The weekly run
 
-If the person chose it, schedule it from [../templates/weekly-routine.md](../templates/weekly-routine.md).
+If the person chose it, create the scheduled task for them, so nobody has to copy a prompt into a form.
+
+1. **Fill the prompt** in [../templates/weekly-routine.md](../templates/weekly-routine.md) for this repo. A run
+   starts with no memory of this session, so the prompt names everything: the repo's absolute path, the main branch,
+   the records folder, the ticket tool.
+2. **Turn the day and time into cron**, in local time: Monday 09:00 is `0 9 * * 1`, Thursday 08:30 is `30 8 * * 4`.
+3. **Look for one already there**: on this computer `list_scheduled_tasks`, in the cloud the `schedule` skill's list.
+   If a `weekly-audit-<repo>` task exists, update it instead of adding a second.
+4. **Confirm in one message**: the day and time, where it runs, the task name, and that
+   it never merges and posts nowhere.
+   With `fixes` on, also say that it opens draft pull requests without asking, and which permission mode the task is
+   saved in (the create result says).
+   Create it only on the person's clear yes in chat; a permission prompt may not appear.
+5. **Create it**:
+   - **On this computer:** `create_scheduled_task` with the task id `weekly-audit-<repo>`, the title
+     "Weekly audit, <repo>", the cron line and the filled prompt. Tell the person it runs while the Claude desktop
+     app is open, and a missed run starts on the next launch.
+   - **In the cloud:** the `schedule` skill with the same prompt and cron line. A cloud run clones the repo fresh and
+     loads no installed skills, so the review skills must be committed to the repo's `.claude/skills/` first, and the
+     ticket tool must work without the person's sign-in.
+   - **Neither tool in this session:** give the person the manual steps from the template, with the prompt filled in.
+6. **Offer one test run now** (`run_scheduled_task`, or "Run now" on the task's page).
+7. **Write the outcome in the config's `routine`**: `{ "schedule": "Mon 09:00", "where": "this computer",
+   "taskId": "weekly-audit-<repo>" }`, or `{ "declined": "YYYY-MM-DD" }` when the person said not now.
+
+Done when: the task is created and the config names it, or the config says it was declined.

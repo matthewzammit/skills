@@ -39,7 +39,8 @@ recommendation first:
    and a scheduled run never dirties the checkout).
 2. **Tickets:** does the team track work in a tool (GitHub Issues, Linear, Jira)? If so, how you file to
    it: a CLI (`gh issue create`, `linear`), an API script the repo already has, or the person files from your list.
-3. **The weekly run:** schedule it now (recommended), later, or never. See [../templates/weekly-routine.md](../templates/weekly-routine.md).
+3. **The weekly run:** which day and time (recommend Monday 09:00, local time), and where it runs: on this computer
+   (recommended: the transcripts are here) or in the cloud (CI only). Or not now.
 4. Only if unclear from step 1: which workflows count as CI, or which commands are the gate.
 
 Done when: every question is answered.
@@ -67,7 +68,7 @@ request, like any change). Keys:
   ],
   "verification": { "trailer": "Verified", "commands": ["npm run verify\\b"] },
   "tickets": { "tool": "github", "how": "gh issue create --label dev-loop-audit" },
-  "routine": "weekly, Monday 09:00, this computer"
+  "routine": { "schedule": "Mon 09:00", "where": "this computer", "taskId": "dev-loop-audit-<repo>" }
 }
 ```
 
@@ -92,6 +93,7 @@ request, like any change). Keys:
   `commands` are regexes for the repo's end-to-end verify command, so its runs are tagged `verify` and timed
   (`verify_median_s`). A config without the key works as before; the verification numbers that need no config still
   appear. See [checks-verification.md](checks-verification.md).
+- `routine`: the weekly task setup created (step 4), or `{ "declined": "YYYY-MM-DD" }`.
 - `tags`: the repo's own helpers, as regexes over Bash commands, with the tags they add. The tags the metrics use:
   `screenshot` (takes a picture of the app), `screen_seen` (the agent sees the app), `input` (taps or clicks it),
   `helper` (a repo script for checking), `helper_start` (a helper that starts something: counts setup as cold when
@@ -105,4 +107,27 @@ Done when: the four scripts run clean with the config, and the person has seen t
 
 ## 4. The weekly run
 
-If the person chose it, schedule it from [../templates/weekly-routine.md](../templates/weekly-routine.md).
+If the person chose it, create the scheduled task for them, so nobody has to copy a prompt into a form.
+
+1. **Fill the prompt** in [../templates/weekly-routine.md](../templates/weekly-routine.md) for this repo. A run
+   starts with no memory of this session, so the prompt names everything: the repo's absolute path, the main branch,
+   the records folder, the ticket tool.
+2. **Turn the day and time into cron**, in local time: Monday 09:00 is `0 9 * * 1`, Thursday 08:30 is `30 8 * * 4`.
+3. **Look for one already there**: on this computer `list_scheduled_tasks`, in the cloud the `schedule` skill's list.
+   If a `dev-loop-audit-<repo>` task exists, update it instead of adding a second.
+4. **Confirm in one message**: the day and time, where it runs, the task name, and that
+   it changes no code until the person picks.
+   Create it only on the person's clear yes in chat; a permission prompt may not appear.
+5. **Create it**:
+   - **On this computer:** `create_scheduled_task` with the task id `dev-loop-audit-<repo>`, the title
+     "Dev loop audit, <repo>", the cron line and the filled prompt. Tell the person it runs while the Claude desktop
+     app is open, and a missed run starts on the next launch.
+   - **In the cloud:** the `schedule` skill with the same prompt and cron line. A cloud run has a fresh clone and none of
+     the transcripts, so it measures CI only: say so before creating it. It loads no installed skills, so this skill
+     must be committed to the repo's `.claude/skills/` first.
+   - **Neither tool in this session:** give the person the manual steps from the template, with the prompt filled in.
+6. **Offer one test run now** (`run_scheduled_task`, or "Run now" on the task's page).
+7. **Write the outcome in the config's `routine`**: `{ "schedule": "Mon 09:00", "where": "this computer",
+   "taskId": "dev-loop-audit-<repo>" }`, or `{ "declined": "YYYY-MM-DD" }` when the person said not now.
+
+Done when: the task is created and the config names it, or the config says it was declined.
