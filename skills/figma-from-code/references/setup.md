@@ -1,7 +1,7 @@
 # Setup
 
-Once per repo. It works for any Figma file that mirrors the app: one built with figma-from-code, or one a team drew by
-hand. The repo parts go on a branch and a pull request like any other change, in the **record repo**: the product
+Once per repo. It works for any Figma file that mirrors the app: one this skill built, or one a team drew by hand.
+After a build, skip every question the build already answered. The repo parts go on a branch and a pull request like any other change, in the **record repo**: the product
 repo, or another repo the person owns when the product repo is read only for you.
 
 ## 1. Look, then ask
@@ -16,7 +16,8 @@ main branch name. Say in two lines what you found. Then ask only what is left, w
    it was drawn, or record today and let the first check list everything since.
 3. **Tickets**: does the team track work in a ticket tool (Jira, Linear, GitHub Issues...)? If so, how you
    file to it (a CLI, an API script, or the person files them from your list).
-4. **The weekly drift check**: schedule it now (recommended), later, or never.
+4. **The weekly drift check**: which day and time (recommend Monday 10:00, local time), and where it runs: on this
+   computer (recommended) or in the cloud. Or not now.
 5. **Read-only product** (ask only when you cannot push to the product repo): which repo holds the record (recommend
    one the person already syncs), and how the product snapshot refreshes: `git fetch` in a read-only clone, or, when
    git cannot reach it, the code host's archive for a commit through the person's signed-in browser.
@@ -66,13 +67,36 @@ the commit and the date. For a read-only product, add `--config`; for a snapshot
 
 ## 4. The routine
 
-- **Once per release:** add a step to the release checklist: run figma-sync, redraw what changed, mark the sync.
-- **Weekly:** if the person chose it, schedule the drift check from
-  [../templates/drift-check-routine.md](../templates/drift-check-routine.md).
+- **Once per release:** add a step to the release checklist: run `/figma-from-code`, redraw what changed, mark the
+  sync.
+- **Weekly:** if the person chose it, create the drift check for them, so nobody has to copy a prompt into a form.
+
+1. **Fill the prompt** in [../templates/drift-check-routine.md](../templates/drift-check-routine.md) for this repo.
+   A run starts with no memory of this session, so the prompt names everything: the repo's absolute path, the main
+   branch, the Figma URL, where the record lives, the ticket tool.
+2. **Turn the day and time into cron**, in local time: Monday 10:00 is `0 10 * * 1`, Thursday 09:30 is `30 9 * * 4`.
+3. **Look for one already there**: on this computer `list_scheduled_tasks`, in the cloud the `schedule` skill's list.
+   If a `figma-drift-<repo>` task exists, update it instead of adding a second.
+4. **Confirm in one message**: the day and time, where it runs, the task name, and that it changes nothing until the
+   person picks. Create it only on their clear yes in chat; a permission prompt may not appear.
+5. **Create it**:
+   - **On this computer:** `create_scheduled_task` with the task id `figma-drift-<repo>`, the title
+     "Figma drift check, <product>", the cron line and the filled prompt. Tell the person it runs while the Claude
+     desktop app is open, and a missed run starts on the next launch.
+   - **In the cloud:** the `schedule` skill with the same prompt and cron line. A cloud run clones the repo fresh and
+     loads no installed skills, so this skill must be committed to the repo's `.claude/skills/` first. It cannot use
+     the person's Chrome, so it reports a font swap but cannot do it.
+   - **Neither tool in this session:** give the person the manual steps from the template, with the prompt filled in.
+6. **Offer one test run now** (`run_scheduled_task`, or "Run now" on the task's page).
+7. **Write the outcome in the sync record** as `weeklyCheck`, on the setup branch:
+   `{ "schedule": "Mon 10:00", "where": "this computer", "taskId": "figma-drift-<repo>" }`, or
+   `{ "declined": "YYYY-MM-DD" }` when the person said not now. `--mark` keeps this field.
+
+Done when: the drift check is created and the record names it, or the record says it was declined.
 
 ## 5. Write it down
 
 A short guide in the record repo's docs: where the Figma pages are, where the build notes (the registry of Figma ids,
-the map) live, where the product snapshot lives and how it refreshes, which fonts need the Chrome swap, how the pages stay in step, and the rule for designers (the mirror shows
+the map) live, where the product snapshot lives and how it refreshes, which fonts need the Chrome swap, when and where the weekly check runs, how the pages stay in step, and the rule for designers (the mirror shows
 the product as shipped; comment freely; try ideas on a Proposals page; an idea reaches the mirror only after it ships
 in code). One line in the team's principles points to it.

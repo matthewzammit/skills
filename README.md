@@ -1,6 +1,6 @@
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/banner-dark-v4.png">
-  <img src="assets/banner-light-v4.png" alt="matthewzammit/skills: skills for product teams building with AI agents. figma-from-code, figma-sync, dev-loop-audit, qol-pass, code-quality-review, weekly-audit, weekly-progress-note, retro-session, verify-setup." width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/banner-dark-v5.png">
+  <img src="assets/banner-light-v5.png" alt="matthewzammit/skills: skills for product teams building with AI agents. figma-from-code, dev-loop-audit, qol-pass, code-quality-review, weekly-audit, weekly-progress-note, retro-session, verify-setup." width="100%">
 </picture>
 
 # Skills for product teams building with AI agents
@@ -19,8 +19,7 @@ anything and check their own work. They work in Claude Code, Cursor, Codex and [
 
 <table>
 <tr><th width="200" align="left">Skill</th><th align="left">What it does</th><th width="200" align="left">When you run it</th></tr>
-<tr><td><a href="skills/figma-from-code/">figma-from-code</a></td><td>Builds your Figma from your codebase: every screen and state, in light and dark, on a real design system.</td><td>Once, to start</td></tr>
-<tr><td><a href="skills/figma-sync/">figma-sync</a></td><td>Keeps your Figma updated as the code changes. Works with any Figma file that mirrors your app.</td><td>After a change or a release, or weekly</td></tr>
+<tr><td><a href="skills/figma-from-code/">figma-from-code</a></td><td>Builds your Figma from your codebase: every screen and state, in light and dark, on a real design system. Then keeps it updated as the code changes, with a weekly check it schedules for you. Works with a Figma file you already have, too.</td><td>Once to build, then after a change or a release, and weekly</td></tr>
 </table>
 
 **Product**
@@ -87,7 +86,7 @@ run it.
 </p>
 
 [**figma-from-code**](skills/figma-from-code/) builds your app in Figma from its code: every screen and state, in light
-and dark, with responsive web views, on a design system of real components. [**figma-sync**](skills/figma-sync/) keeps
+and dark, with responsive web views, on a design system of real components. Then it keeps
 it updated after each change, and checks it every week.
 
 When AI builds the product with you, nobody draws every screen in Figma first. But Figma is still where your team
