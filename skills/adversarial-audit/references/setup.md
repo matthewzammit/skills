@@ -53,8 +53,19 @@ words are followed as written.
   },
   "models": { "survey": "strongest", "disprove": "strongest", "build": "cheaper for low-risk fixes" },
   "fixing": "how a change ships, or \"use code-quality-review\"",
-  "testEnvironment": "none"
+  "testEnvironment": "none",
+  "deltaBudget": 2,
+  "weekly": { "via": "weekly-audit" }
 }
 ```
+
+`deltaBudget` is the most areas a delta pass reads in full in one run. `weekly` is written by
+[routine.md](routine.md): `{ "via": "weekly-audit" }`, a task (`{ "schedule", "where", "taskId" }`) or
+`{ "declined": "YYYY-MM-DD" }`.
+
+## 4. The weekly delta pass
+
+A delta pass needs the ledger a full pass writes. With a ledger already in the records folder, follow
+[routine.md](routine.md) now. Without one, say the weekly pass is offered at the end of the first full pass.
 
 Done when: the config is written and the person has seen it.

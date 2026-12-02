@@ -32,6 +32,9 @@ open source. The starter set:
 | `better-colors` | Contrast and palettes | Any |
 | `no-ai-slop` | Wording that sounds machine-written | Any |
 
+**From this repo:** add [`adversarial-audit`](../adversarial-audit/) to get its weekly delta pass in the same run: what
+can really break or be attacked, in only the code that changed. It needs one full pass first.
+
 Authors and two we dropped (and why) are in
 [references/review-skills.md](references/review-skills.md).
 

@@ -251,7 +251,9 @@ four questions up front, nothing built before you pick, decisions asked in one b
 the rules it relies on but never checks, sends a read-only agent to each area (correctness, security, scale,
 structure), and then has a fresh agent try to disprove every finding. Only the proven ones reach you, ranked by blast
 radius, with a Top 5 fix order and a plain summary you can share. On your yes it files "Security Audit pass N" with a
-ticket per finding, and fixes them one pull request at a time.
+ticket per finding, and fixes them one pull request at a time. Between full passes, a weekly delta pass reads only
+the areas that changed, re-reads an area in full when a lot of it moved, and tells you when a new full pass is due.
+It joins your weekly-audit run if you have one, or sets up its own.
 
 Not sure which review you need? code-quality-review asks how to make the code better and lands many small fixes;
 adversarial-audit asks what can really break or be attacked and finds only the few that matter.

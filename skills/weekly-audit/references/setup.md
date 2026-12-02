@@ -12,7 +12,9 @@ Find out, without asking:
   `ls ~/.claude/skills .claude/skills ~/.agents/skills .agents/skills`, and for each one its description. Mark the
   ones that review code (security, accessibility, design, framework best practice, writing) and leave out the rest
   (email, document, deploy skills). When both come up empty, ask the person where their skills are installed before
-  you say none are.
+  you say none are. When `adversarial-audit` is installed, check for its ledger (`areas.json` in the records folder
+  its config names, `~/.claude/adversarial-audit/<repo>/config.json`) and recommend adding it to `skills`
+  ([review-skills.md](review-skills.md) "From this repo").
 - **Which starter skills fit:** match the stack against [review-skills.md](review-skills.md). List the ones that
   fit and are missing, with their authors.
 - **The repo's rules:** branch names, whether work goes straight to the main branch, commit and pull request
