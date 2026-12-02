@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="../../assets/adversarial-audit.png" alt="Adversarial audit: your codebase mapped as built, with its trust boundaries, hidden invariants and four areas, on the left; your agents attack, then disprove; on the right, Security Audit pass 1 with proven findings ranked by blast radius, and how many were confirmed, unverified and dropped." width="100%">
+</p>
+
 # Adversarial audit
 
 **What can really break or be attacked?** This skill reads your whole codebase like an attacker and a Staff

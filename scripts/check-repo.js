@@ -1,4 +1,5 @@
-// Repo checks for CI: the plugin files parse and agree, every skill has a valid name and description,
+// Repo checks for CI: the plugin files parse and agree, every skill has a valid name and description, ships with its
+// banner, a pill on the top banners and a home page section,
 // and no file uses an em or en dash (house style).
 const fs = require('node:fs');
 const path = require('node:path');
@@ -27,7 +28,16 @@ for (const dir of fs.readdirSync(path.join(root, 'skills'))) {
     const v = m[2].trim();
     if (!/^["'\[{|>]/.test(v) && /: | #/.test(v)) errors.push(`${file}: quote the ${m[1]} value (it has ": " or " #")`);
   }
-  if (!fs.existsSync(path.join(root, `skills/${dir}/README.md`))) errors.push(`skills/${dir}/README.md is missing`);
+  const readme = path.join(root, `skills/${dir}/README.md`);
+  if (!fs.existsSync(readme)) { errors.push(`skills/${dir}/README.md is missing`); continue; }
+  // A skill ships complete: its own banner image, a pill on both top banners, and a section on the home page.
+  const banner = read(`skills/${dir}/README.md`).match(/src="\.\.\/\.\.\/(assets\/[^"]+\.png)"/)?.[1];
+  if (!banner) errors.push(`skills/${dir}/README.md: add its banner image (assets/<name>.png) at the top`);
+  else if (!fs.existsSync(path.join(root, banner))) errors.push(`skills/${dir}/README.md: ${banner} is missing`);
+  for (const top of ['assets/banner-dark.svg', 'assets/banner-light.svg']) {
+    if (!read(top).includes(`>${dir}</text>`)) errors.push(`${top}: add a pill for ${dir}, then render the PNGs`);
+  }
+  if (!read('README.md').includes(`(skills/${dir}/)`)) errors.push(`README.md: add a section for ${dir}`);
 }
 
 const walk = (dir) => fs.readdirSync(path.join(root, dir), { withFileTypes: true }).flatMap((e) => {

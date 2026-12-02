@@ -1,6 +1,6 @@
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/banner-dark-v5.png">
-  <img src="assets/banner-light-v5.png" alt="matthewzammit/skills: skills for product teams building with AI agents. figma-from-code, dev-loop-audit, qol-pass, code-quality-review, weekly-audit, weekly-progress-note, retro-session, verify-setup." width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/banner-dark-v6.png">
+  <img src="assets/banner-light-v6.png" alt="matthewzammit/skills: skills for product teams building with AI agents. figma-from-code, dev-loop-audit, qol-pass, code-quality-review, adversarial-audit, weekly-audit, weekly-progress-note, retro-session, verify-setup." width="100%">
 </picture>
 
 # Skills for product teams building with AI agents
@@ -242,6 +242,10 @@ four questions up front, nothing built before you pick, decisions asked in one b
 <br>
 
 #### #9: Find what can really break or be attacked
+
+<p align="center">
+  <img src="assets/adversarial-audit.png" alt="Adversarial audit: your codebase mapped as built, with its trust boundaries, hidden invariants and four areas, on the left; your agents attack, then disprove; on the right, Security Audit pass 1 with proven findings ranked by blast radius, and how many were confirmed, unverified and dropped." width="100%">
+</p>
 
 [**adversarial-audit**](skills/adversarial-audit/) reads your whole codebase like an attacker. It maps the system and
 the rules it relies on but never checks, sends a read-only agent to each area (correctness, security, scale,
