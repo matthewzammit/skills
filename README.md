@@ -35,6 +35,7 @@ anything and check their own work. They work in Claude Code, Cursor, Codex and [
 <table>
 <tr><th width="200" align="left">Skill</th><th align="left">What it does</th><th width="200" align="left">When you run it</th></tr>
 <tr><td><a href="skills/code-quality-review/">code-quality-review</a></td><td>Reviews your whole codebase with a team of agents and turns what they find into small pull requests, each reviewed and checked in the running app. Finds implicit state machines too.</td><td>Once per quarter, or before a big release</td></tr>
+<tr><td><a href="skills/adversarial-audit/">adversarial-audit</a></td><td>Asks what can really break or be attacked. Reads your whole codebase like an attacker, proves every finding with a second agent, and hands back only the few that matter, ranked, with a Top 5 fix order and a plain summary.</td><td>Before a launch, at a milestone, or after an auth or data change</td></tr>
 <tr><td><a href="skills/dev-loop-audit/">dev-loop-audit</a></td><td>Finds what slows down your CI, git hooks and agents, ranked by minutes lost, with the fixes.</td><td>Every Monday, or any time</td></tr>
 <tr><td><a href="skills/retro-session/">retro-session</a></td><td>Finds what went wrong in an agent session, including failures a quick read misses, and fixes them with checks, hooks and scripts. Keeps a record, so a problem that comes back is fixed at its cause.</td><td>After a long session</td></tr>
 <tr><td><a href="skills/verify-setup/">verify-setup</a></td><td>Sets up your repo so agents prove their work before each commit: a verify skill, the right checks for each change, and a stamp on every commit that says what ran. You look at the result.</td><td>Once per repo, then after a week</td></tr>
@@ -237,6 +238,21 @@ A review of one diff never sees the bug that spans two folders. This reads the w
 four questions up front, nothing built before you pick, decisions asked in one batch.
 
 [Read more about the code quality review](skills/code-quality-review/)
+
+<br>
+
+#### #9: Find what can really break or be attacked
+
+[**adversarial-audit**](skills/adversarial-audit/) reads your whole codebase like an attacker. It maps the system and
+the rules it relies on but never checks, sends a read-only agent to each area (correctness, security, scale,
+structure), and then has a fresh agent try to disprove every finding. Only the proven ones reach you, ranked by blast
+radius, with a Top 5 fix order and a plain summary you can share. On your yes it files "Security Audit pass N" with a
+ticket per finding, and fixes them one pull request at a time.
+
+Not sure which review you need? code-quality-review asks how to make the code better and lands many small fixes;
+adversarial-audit asks what can really break or be attacked and finds only the few that matter.
+
+[Read more about the adversarial audit](skills/adversarial-audit/)
 
 ## Contributing
 
