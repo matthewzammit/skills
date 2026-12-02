@@ -24,6 +24,13 @@ Find them by asking of each state owner: what must never be true at the same tim
 answer is "nothing, it just never happens", that is one. Give each the file:line that depends on it. The surveys
 then try to break exactly these.
 
+## Areas
+
+Split the code into 5 to 15 areas along the map: one per state owner or trust boundary that matters, plus the
+folders around it. Every source file belongs to one; generated and vendored code belongs to none. Mark each high
+risk (a trust boundary, a state owner, secrets or a hidden invariant), low (no state and no outside input) or medium.
+The ledger keeps them, so a delta pass reuses this map ([delta.md](delta.md)).
+
 ## Sizing
 
 Read the entry points and state owners in full. For the rest, read signatures and call sites. A big repo gets a

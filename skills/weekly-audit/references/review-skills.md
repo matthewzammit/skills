@@ -57,6 +57,14 @@ Fewer, well-matched skills beat a long list. Each installed skill costs one agen
 finds anything on this repo is a cost with no return. Review the config's `skills` every few months and move the
 silent ones to `skipped` with the reason.
 
+## From this repo: adversarial-audit
+
+[adversarial-audit](../../adversarial-audit/) is by the author of this skill, not another author. When it is
+installed and a full pass has written its ledger, recommend adding it to `skills`: the weekly run then includes its
+delta pass, which reads only the areas that changed, re-reads an area in full when a lot of it changed, and re-checks
+the guards behind earlier findings. It needs one full pass first (`/adversarial-audit`), which a person starts. Its
+own setup offers the same join, so the two never run as two weekly routines.
+
 ## Two we dropped, and why
 
 A skill that finds nothing is worth keeping only when you cannot explain why. These two were run on a real app,

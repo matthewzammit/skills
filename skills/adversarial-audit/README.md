@@ -48,6 +48,25 @@ file "Security Audit pass N"            after your yes: one ticket per finding
 fix one ticket per pull request         only after your yes
 ```
 
+## Between full passes: the weekly delta pass
+
+A full pass is for a launch or a milestone. In between, a delta pass reads only what changed since the last one, so
+the same unchanged code is never read twice:
+
+| An area of your app | What the delta pass does |
+|---|---|
+| Nothing changed | Skips it. A quiet week costs almost nothing. |
+| A small change | Reads the changed lines, and everything that calls them or that they call. |
+| A lot changed (a quarter of it, 400 lines, or a tenth of a sign-in or payments area) | Reads the whole area again, old code included, because new code meeting old code is where these flaws live. |
+| Read in full in the last 4 weeks | Reads only the changes, unless half of it changed. |
+| The guard that stopped an earlier finding changed | Tries that finding again, so a fix that gets undone is caught. |
+
+At most 2 areas are read in full per run; a big week spreads over the next ones. When the changes add up (90 days,
+40% of areas changed a lot, or new code the map does not cover), it tells you a new full pass is due.
+
+**Run it weekly.** At the end of the first full pass it offers a weekly run. If you use
+[weekly-audit](../weekly-audit/), the delta pass joins that run: one routine, one list. If not, it sets up its own.
+
 ## Every finding looks like this
 
 ```
@@ -78,6 +97,7 @@ Best in an agent that can start helper agents (subagents); built in Claude Code.
 |---|---|---|
 | `/adversarial-audit setup` | Once per repo | Finds your principles, earlier passes, ticket tool and how fixes ship, and writes a config. |
 | `/adversarial-audit` | Before a launch, at a milestone, after an auth or data change | A full pass. |
+| `/adversarial-audit since-last` | Weekly, or after a busy week | A delta pass over what changed since the last pass. |
 | `/adversarial-audit findings only` | When you only want the report | Stops after the report and the plain summary. |
 | `/adversarial-audit fix <ticket>` | Later | Fixes one filed finding as one pull request. |
 | `/adversarial-audit resume` | After a break or a summarised context | Picks up from the pass record. |
@@ -94,6 +114,7 @@ maps, surveys, disproves and tests; a cheaper one builds only the low-risk fixes
 
 - A pass folder in your repo: the record, each survey, the disprove verdicts and the report.
 - A plain summary in the chat, ready to share with the team.
+- A ledger of your app's areas (`areas.json`), so each weekly delta pass knows what it already read.
 - One epic and one ticket per finding, if you use a ticket tool.
 - One pull request per fix, if you ask for fixes.
 
