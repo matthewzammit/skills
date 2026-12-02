@@ -19,7 +19,7 @@ Sections find local problems; whole-app lenses find the ones that cross folders.
 | Lens | Brief | What it finds |
 |---|---|---|
 | Improvements | [survey-brief](../templates/survey-brief.md) | Bugs, speed, duplication, dead code, missing tests, missing error reporting, accessibility, types, security notes, per folder. |
-| Security | survey brief, whole app | Each finding tied to a concrete attack or leak path, judged against the repo's own security principles. |
+| Security | survey brief, whole app | Each finding tied to a concrete attack or leak path, judged against the repo's own security principles. A light check: for a deep pass that proves every finding, run `adversarial-audit`. |
 | Failure modes | survey brief, whole app | Network loss, concurrency, data extremes, swallowed errors, and **spec gaps**: behaviour nobody wrote down. Pin each with a test. |
 | State machines | [state-machine-brief](../templates/state-machine-brief.md) | Pieces of state with rules nobody named, tested against a fixed event list. Most real bugs in a live app are holes here. |
 | Speed | survey brief, second wave | Startup, memory, slow screens, test time. Measure first; every speed PR shows before and after. |

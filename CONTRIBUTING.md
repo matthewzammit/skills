@@ -28,6 +28,16 @@ private first.
   The folder name and the `name` in `SKILL.md` match, lowercase with hyphens.
 - **The name starts with the word people search for**: `retro-session`, not `session-retro`. Type the first
   word of the job ("retro", "figma", "weekly") and the skill shows up beside the others for it.
+- **The last word says the job**: an **audit** checks against a standard and gives a ranked report, with fixing
+  optional (`weekly-audit`, `dev-loop-audit`, `adversarial-audit`); a **review** reads the code and lands the fixes
+  as pull requests (`code-quality-review`); a **pass** goes over a product one section at a time (`qol-pass`). Pick
+  the word that fits a new skill, so the names keep meaning one thing each.
+- **A skill ships complete**: its banner (`assets/<name>.svg` and `.png`, in the layout of the others), a pill on
+  both top banners (`assets/banner-dark.svg`, `assets/banner-light.svg`, rendered to the next `-vN.png` name, since
+  GitHub's image proxy keeps an old picture), a row and a section in the main README, and the plugin descriptions.
+  `scripts/check-repo.js` fails a skill without them. Render a PNG by opening the SVG itself in headless Chrome
+  (`--headless=new --force-device-scale-factor=2 --window-size=<w>,<h> --screenshot=<out> file://<svg>`), so the
+  Inter import loads; `rsvg-convert`, or an SVG inside an `<img>`, falls back to a narrower local font.
 - **SKILL.md is steps**, each ending with a "Done when" line the agent can check. Longer reference goes in
   `references/` and is linked from the step that needs it.
 - **Learned the hard way?** Add it to `references/build-rules.md` as one short rule, with the mistake it prevents.

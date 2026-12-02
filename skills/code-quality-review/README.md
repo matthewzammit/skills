@@ -13,6 +13,17 @@ order when you say yes.
 A single review reads a diff. This reads the whole app: the bug two folders apart, the late answer that signs you
 back in, the component the compiler quietly skipped, the guide that says one thing while the code does another.
 
+## Which one do I need?
+
+| | code-quality-review | [adversarial-audit](../adversarial-audit/) |
+|---|---|---|
+| **Question** | How do we make this code better? | What can really break or be attacked? |
+| **Finds** | Many findings, big and small | Only a few, and each one is serious |
+| **Ends with** | Many small PRs | A ranked report, a Top 5 and tickets |
+| **When** | Cleanup, once a quarter | Before a launch, at a milestone, or after an auth or data change |
+
+adversarial-audit can hand its tickets to this skill to build.
+
 ## What it finds
 
 | Lens | For example |
