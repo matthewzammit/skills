@@ -172,6 +172,11 @@ test('a call that opens with a heredoc takes the shape of the slow command it ch
   assert.strictEqual(M.agent.top_bash_shapes_by_min[0][0], 'npm run validate');
 });
 
+test('a call that waited on the person stays out of the shapes by time', () => {
+  const M = compute(data([call(0, 2000, { cmd: 'npm run find-ticket', tags: [] }), call(2100, 2130, { cmd: 'npm run lint', tags: [] })]));
+  assert.deepStrictEqual(M.agent.top_bash_shapes_by_min.map(([k]) => k), ['npm run lint']);
+});
+
 test('the trend file gains new columns at the end; an older file keeps its rows', () => {
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'dev-loop-audit-')), 'trend.csv');
   const old = TREND_COLUMNS.slice(0, TREND_COLUMNS.indexOf('agent_wait_min') + 1);
