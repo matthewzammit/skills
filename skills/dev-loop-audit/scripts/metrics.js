@@ -381,10 +381,12 @@ function compute(data, ci, fixes = null, checks = null) {
   agent.verify_p90_s = p90(toolS(verifyRuns));
   agent.top_bash_shapes = Object.entries(countBy(calls.filter((r) => r.name === 'Bash' && r.cmd), (r) => shape(r.cmd)))
     .sort((a, b) => b[1] - a[1]).slice(0, 25);
-  // The same shapes by time: a slow lookup run in a loop shows here even when it is rare by count.
+  // The same shapes by time: a slow lookup run in a loop shows here even when it is rare by count. A call that waited on
+  // the person or sat across a machine stall is left out, as it is from tool and wall time: a lookup queued behind a
+  // permission prompt for 48 min read as the slowest command of a week.
   const shapeMin = {};
   for (const r of calls) {
-    if (r.name !== 'Bash' || !r.cmd || r.tool_s == null) continue;
+    if (r.name !== 'Bash' || !r.cmd || r.tool_s == null || r.wait) continue;
     const k = timeShape(r.cmd);
     const e = shapeMin[k] || (shapeMin[k] = { n: 0, s: 0 });
     e.n++;

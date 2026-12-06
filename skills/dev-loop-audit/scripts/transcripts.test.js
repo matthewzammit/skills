@@ -121,6 +121,7 @@ test('rawCount, the cross-check, counts main-thread calls in the window once eac
     use('b', '2026-10-20T10:01:00Z', 'Read', {}),
     use('c', '2026-10-20T10:02:00Z', 'Bash', {}, { record: { isSidechain: true } }),
     use('d', '2026-10-27T10:00:00Z', 'Bash', {}), // after the window
+    use('e', '2026-10-20T10:03:00Z', 'Bash', {}, { record: { sessionId: 's0' } }), // the parent's line in a fork
   ];
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'dev-loop-audit-')), 's1.jsonl');
   fs.writeFileSync(file, lines.map((l) => JSON.stringify(l)).join('\n'));

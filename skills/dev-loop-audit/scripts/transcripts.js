@@ -405,8 +405,13 @@ async function readFile(state, file, folder, win) {
   }
 }
 
-/** The cross-check: main-thread tool_use ids in the window, with no de-duplication rules beyond the id itself. */
+/**
+ * The cross-check: main-thread tool_use ids in the window, with no de-duplication rules beyond the id itself. A forked or
+ * resumed session's file starts with the parent session's lines (another sessionId); those are the parent's calls, and
+ * the main reader counts them there, so they are left out here too.
+ */
 async function rawCount(file, win) {
+  const own = path.basename(file).replace(/\.jsonl$/, '');
   const ids = new Set();
   const rl = readline.createInterface({ input: fs.createReadStream(file, { encoding: 'utf8' }), crlfDelay: Infinity });
   for await (const line of rl) {
@@ -414,6 +419,7 @@ async function rawCount(file, win) {
     let d;
     try { d = JSON.parse(line); } catch { continue; }
     if (d.type !== 'assistant' || d.isSidechain) continue;
+    if (d.sessionId && d.sessionId !== own) continue;
     const t = Date.parse(d.timestamp);
     if (!(t >= win.start.getTime() && t < win.end.getTime())) continue;
     for (const c of (d.message && d.message.content) || []) if (c && c.type === 'tool_use') ids.add(c.id);
