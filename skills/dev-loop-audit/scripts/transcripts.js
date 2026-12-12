@@ -280,7 +280,10 @@ function tagCall(rec, cfg) {
     const readonly = READ_CMD.test(c);
     if (!readonly) {
       for (const t of cfg.custom) if (t.re.test(c)) add(...t.tags);
-      if (cfg.gate.some((re) => re.test(c))) add('gate');
+      // A gate command is a real command, not words in a heredoc body or a quoted string: a script that edits the
+      // pre-push hook names `validate` many times and ran in a second, which put the gate median at 1.3 s.
+      const shell = stripLiterals(c);
+      if (cfg.gate.some((re) => re.test(shell))) add('gate');
       if (cfg.verify.some((re) => re.test(c)) || VERIFY_CMD.test(c)) add('verify');
     }
     if (mobile && !readonly) {
