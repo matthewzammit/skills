@@ -110,6 +110,9 @@ test('the config adds the repo\'s own helpers and screen reads', () => {
   assert.deepStrictEqual(tagCall({ name: 'Bash', cmd: 'npm run shot' }, cfg).sort(), ['qa', 'screenshot', 'shot']);
   assert.ok(tagCall({ name: 'Bash', cmd: 'npm run up' }, cfg).includes('helper_start'));
   assert.ok(tagCall({ name: 'Bash', cmd: 'npm run validate' }, cfg).includes('gate'));
+  assert.ok(tagCall({ name: 'Bash', cmd: 'X=1 npm run validate > /tmp/v.log 2>&1; echo "validate exit $?"' }, cfg).includes('gate'));
+  assert.ok(!tagCall({ name: 'Bash', cmd: "python3 - <<'EOF'\ns = s.replace('npm run validate', 'npm run validate -- --x')\nEOF" }, cfg).includes('gate'));
+  assert.ok(!tagCall({ name: 'Bash', cmd: 'git commit -m "skip npm run validate after a pass"' }, cfg).includes('gate'));
   assert.ok(!tagCall({ name: 'Read', path: '/tmp/figma.png' }, cfg).includes('screen_seen'));
   assert.ok(!tagCall({ name: 'Bash', cmd: 'grep "npm run shot" README.md' }, cfg).includes('shot'));
 });
