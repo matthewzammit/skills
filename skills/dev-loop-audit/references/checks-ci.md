@@ -74,7 +74,7 @@ Check every proposed speed fix against these before it goes in the report. A fix
    branch's, so a cache that is never saved on the default branch leaves every PR cold.
    Two traps that keep a restored cache cold. A transform cache (Jest's `/tmp/jest_*`) must never be pruned by file
    age: Jest writes a file only on a miss, so an old file is often still in use (a 7-day delete threw away 7,500 of
-   37,300 files in use, and the test step doubled). Cap its size and drop it whole instead. And ESLint hashes
+   37,300 files in use, and the test step doubled). Cap its size and drop it whole instead, and check the cap right after the restore, before the tests: a drop after the tests leaves the cache path empty, so nothing is saved and every later run restores the same oversize cache (the test step doubled for three weeks; the sign is a cache key that never changes across runs). And ESLint hashes
    `process.version` into every cache entry, so a new Node patch on the runner image re-lints everything (2 s to
    64 s): pin Node to an exact version (`24.22.2` in `.nvmrc`, not `24`) and move it on purpose.
 7. **Setup against checks** (`setup_median_s` per job: checkout, toolchain, cache restore and save, install):
