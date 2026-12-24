@@ -5,6 +5,7 @@
  *
  *   node metrics.js --calls calls.json [--ci ci.json] --out metrics.json
  *   node metrics.js ... --append-trend <records>/trend.csv     after the findings are verified
+ *   node metrics.js --weeks-to-audit <records>/trend.csv       the weeks not audited yet, one `--from A --to B` per line
  *   options: --since-fix <ISO time>  --config <file>   split CI speed at a past fix (else the config's pastFixes)
  *
  * The rules (references/checks-agent-time.md):
@@ -29,7 +30,7 @@
  *   It is batched when the input's own message also took a screenshot or read the screen.
  */
 const fs = require('node:fs');
-const { parseArgs, median, p90, round, sum, countBy, ms, printElapsed, stripHeredocBodies, loadConfig, fixesFrom, fixSplits } = require('./common.js');
+const { parseArgs, median, p90, round, sum, countBy, ms, printElapsed, stripHeredocBodies, loadConfig, fixesFrom, fixSplits, weeksToAudit, WEEKS_TO_AUDIT_MAX } = require('./common.js');
 
 const TREND_COLUMNS = [
   'week', 'days', 'ci_runs', 'ci_failed', 'ci_flaky', 'ci_holes', 'ci_run_median_s', 'ci_run_p90_s', 'ci_queue_median_s',
@@ -639,6 +640,8 @@ function appendTrend(file, row) {
   const week = row.split(',')[0];
   lines = lines.filter((l, i) => i === 0 || l.split(',')[0] !== week);
   lines.push(row);
+  // A skipped week read late lands in date order, so the last row is always the newest week.
+  lines = [lines[0], ...lines.slice(1).sort((a, b) => a.split(',')[0].localeCompare(b.split(',')[0]))];
   fs.writeFileSync(file, `${lines.join('\n')}\n`);
 }
 
@@ -682,6 +685,15 @@ function summary(M) {
 
 function main() {
   const args = parseArgs(process.argv.slice(2));
+  if (args['weeks-to-audit']) {
+    const file = String(args['weeks-to-audit']);
+    const rows = fs.existsSync(file) ? fs.readFileSync(file, 'utf8').split('\n').slice(1).filter(Boolean).map((l) => l.split(',')[0]) : [];
+    const { weeks, skipped } = weeksToAudit(rows);
+    for (const w of weeks) console.log(`--from ${w.from} --to ${w.to}`);
+    if (skipped) console.error(`${skipped} older week(s) not audited and left out (more than ${WEEKS_TO_AUDIT_MAX}); say so in the report`);
+    if (!weeks.length) console.error('every full week is audited; audit the current week so far (partial)');
+    return;
+  }
   if (!args.calls && !args.ci) throw new Error('give --calls calls.json and/or --ci ci.json');
   const data = args.calls ? JSON.parse(fs.readFileSync(String(args.calls), 'utf8')) : { calls: [], humans: [], sessions: {}, counts: {}, window: null };
   const ci = args.ci ? JSON.parse(fs.readFileSync(String(args.ci), 'utf8')) : null;

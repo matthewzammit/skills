@@ -37,7 +37,8 @@ The person reads the summary; the rest is evidence for a later week.
 ## Trend columns
 
 `metrics.js --append-trend` writes one row per window to `<records>/trend.csv`. A row for the same start date is
-replaced, so a re-run does not double it. Empty means not measurable that week; never fill a guess.
+replaced, so a re-run does not double it. Rows stay in date order, so a skipped week read late lands in its place, and
+`metrics.js --weeks-to-audit` finds any week with no row. Empty means not measurable that week; never fill a guess.
 
 | Column | Meaning |
 |---|---|

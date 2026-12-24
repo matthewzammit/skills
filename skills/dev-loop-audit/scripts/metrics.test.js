@@ -378,3 +378,17 @@ test('a long command alone is not a stall, even with nothing else running', () =
   assert.strictEqual(M.agent.calls_over_60s, 1);
   assert.strictEqual(M.agent.calls_over_60s_min, 10);
 });
+
+test('appendTrend keeps rows in date order when a skipped week is read late', () => {
+  const { appendTrend, TREND_COLUMNS } = require('./metrics.js');
+  const os = require('node:os');
+  const path = require('node:path');
+  const fsm = require('node:fs');
+  const file = path.join(fsm.mkdtempSync(path.join(os.tmpdir(), 'trend-')), 'trend.csv');
+  const row = (w) => [w, ...TREND_COLUMNS.slice(1).map(() => '1')].join(',');
+  appendTrend(file, row('2026-11-30'));
+  appendTrend(file, row('2026-12-14'));
+  appendTrend(file, row('2026-12-07'));
+  const weeks = fsm.readFileSync(file, 'utf8').trim().split('\n').slice(1).map((l) => l.split(',')[0]);
+  assert.deepStrictEqual(weeks, ['2026-11-30', '2026-12-07', '2026-12-14']);
+});

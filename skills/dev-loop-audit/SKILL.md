@@ -33,19 +33,25 @@ config. If none does, recommend the weekly run in one line at the end and, if th
 
 ## 2. Window
 
-From `$ARGUMENTS`: empty or "last week" is last Monday to this Monday (local time); "last 7 days" is `--days 7`;
-two dates are `--from A --to B` (`--to` is the day after the last day). Run `date` first; never guess today.
+From `$ARGUMENTS`: empty or "last week" means every full week not audited yet, not only last week, so a week a run
+skipped is never lost. Run `date` first; never guess today. Then
+`node ${CLAUDE_SKILL_DIR}/scripts/metrics.js --weeks-to-audit <records>/trend.csv` prints one `--from A --to B` per
+week with no trend row (the last 8 weeks, oldest first; at most 4, and it says how many older ones it left out).
+Measure each week on its own (step 3, one `$OUT` folder each) and append one trend row each (step 6); write one report
+that covers them all, with the numbers per week and the newest week first. No trend file yet: last week only.
+"last 7 days" is `--days 7`; two dates are `--from A --to B` (`--to` is the day after the last day): these read
+exactly that window.
 Read the record folder's `trend.csv` and the last report, so you know last week's numbers and past fixes. In the
 last report, read its findings, "Proposed fixes" and "Built" sections too: step 7 labels each finding and fix
 against them. For each fix it proposed and did not build, check where it stands now: built on a branch or in an open
 pull request and not merged, merged to the main branch, or still waiting on a person's decision.
 
-If the default window equals one whose row is already in `trend.csv` (a row's first column is its window's first
-Monday, so the run fires on a day that gives the same last Monday), say so and audit the current week so far instead:
+If `--weeks-to-audit` prints no week (every full week already has a row), say so and audit the current week so far
+instead:
 `--from <this Monday> --to <tomorrow>`. Mark every number in the report as partial, and do not append a trend row
 that would later be mistaken for a full week.
 
-Done when: you can say the window in one line, you have last week's row (or know this is the first run), and you know
+Done when: you can say the window (or the weeks) in one line, you have last week's row (or know this is the first run), and you know
 where each of the last report's unbuilt fixes stands.
 
 ## 3. Measure
