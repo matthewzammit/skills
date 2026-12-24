@@ -248,6 +248,15 @@ test('rerunGreen: the same check failed then passed with no edit between', () =>
   assert.strictEqual(require('./metrics.js').rerunGreen(rs).length, 1);
 });
 
+test('rerunGreen: an inline script that writes a file is an edit, not a check', () => {
+  const { rerunGreen } = require('./metrics.js');
+  const py = "python3 - <<'EOF'\np='src/a.test.ts'; s=open(p).read(); open(p,'w').write(s)\nEOF\nnpm test -- src/a.test.ts";
+  const twice = withT([bash(0, 5, py, FAIL), bash(30, 40, py)]);
+  assert.strictEqual(rerunGreen(twice).length, 0, 'a write script run twice is not a re-run');
+  const between = withT([bash(0, 5, 'npm test', FAIL), bash(10, 11, "node -e 'require(\"fs\").writeFileSync(\"x\", \"y\")'", { tags: [] }), bash(30, 40, 'npm test')]);
+  assert.strictEqual(rerunGreen(between).length, 0, 'a write script between is an edit');
+});
+
 test('rerunGreen: an edit, a sed -i or git checkout between makes it a fix, not a flake', () => {
   const { rerunGreen } = require('./metrics.js');
   const edited = withT([bash(0, 5, 'npm test', FAIL), call(10, 11, { name: 'Edit', tags: [] }), bash(30, 40, 'npm test')]);
