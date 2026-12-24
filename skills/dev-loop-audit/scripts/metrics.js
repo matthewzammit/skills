@@ -127,12 +127,15 @@ const SHELL_WRITES = /\bsed\s+(-\w*\s+)*-i|\bgit\s+(checkout|restore|stash|pull|
 const RERUN_WINDOW_MS = 30 * 60000;
 const FIX_LOOP_FAILS = 4; // "more than 3"
 
-const isCheck = (r) => r.name === 'Bash' && r.cmd && r.tags.some((t) => CHECK_TAGS.includes(t));
+// An inline script that writes a file (a python heredoc with open(..., 'w'), node -e with writeFileSync, or a heredoc
+// written to a file): an edit, even when it also runs a test after the write.
+const SCRIPT_WRITES = /\bopen\([^)]*,\s*['"][wa]|\.write_text\(|writeFileSync\(|\bcat\s*>\s*\S+\s*<</;
+const isCheck = (r) => r.name === 'Bash' && r.cmd && !SCRIPT_WRITES.test(r.cmd) && r.tags.some((t) => CHECK_TAGS.includes(t));
 /** The same failure test the retries use: an error result, or an exit code, FAILED or error: in the head. */
 const failedCall = (r) => Boolean(r.is_error) || /exit code [1-9]|FAILED|error:/i.test(r.res_head || '');
 /** A command with its output plumbing removed, so `npm test 2>&1 | tail -20` and `npm test` are one check. */
 const checkKey = (cmd) => String(cmd).replace(/\s+2>&1/g, '').replace(/\s*\|\s*(tail|head|grep|tee|cat)\b.*$/s, '').replace(/\s+/g, ' ').trim();
-const changesFiles = (r) => EDIT_TOOLS.has(r.name) || (r.name === 'Bash' && SHELL_WRITES.test(r.cmd || ''));
+const changesFiles = (r) => EDIT_TOOLS.has(r.name) || (r.name === 'Bash' && (SHELL_WRITES.test(r.cmd || '') || SCRIPT_WRITES.test(r.cmd || '')));
 
 /**
  * Re-run until green: a check command that failed and then passed with no file change between (calls `rs` of one
