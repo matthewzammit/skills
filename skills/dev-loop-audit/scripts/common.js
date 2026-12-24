@@ -62,6 +62,41 @@ function windowFrom(args, now = new Date()) {
   return { start, end, from: localDay(start), to: localDay(end), startIso: start.toISOString(), endIso: end.toISOString() };
 }
 
+const WEEKS_TO_AUDIT_MAX = 4;
+const WEEKS_LOOKBACK = 8;
+
+/**
+ * Every full week not audited yet, oldest first: each Monday-to-Monday week of the last WEEKS_LOOKBACK weeks before
+ * this Monday that has no trend row, and is not older than the oldest row. So a skipped week is never lost, even when
+ * a later week was read first: the next run reads it too. `rowWeeks` are the trend rows' first column (each window's
+ * first day). No rows: last week only. More than WEEKS_TO_AUDIT_MAX weeks: the newest ones, with `skipped` saying how
+ * many older weeks were left out (old transcripts and CI logs may be gone).
+ *
+ * @param {string[]} rowWeeks
+ * @param {Date} [now]
+ * @returns {{ weeks: { from: string, to: string }[], skipped: number }}
+ */
+function weeksToAudit(rowWeeks, now = new Date()) {
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const thisMonday = new Date(today);
+  thisMonday.setDate(today.getDate() - ((today.getDay() + 6) % 7));
+  const rows = rowWeeks.filter((w) => /^\d{4}-\d\d-\d\d$/.test(w));
+  const done = new Set(rows);
+  const oldest = rows.length ? rows.slice().sort()[0] : null;
+  const weeks = [];
+  for (let i = rows.length ? WEEKS_LOOKBACK : 1; i >= 1; i -= 1) {
+    const from = new Date(thisMonday);
+    from.setDate(thisMonday.getDate() - 7 * i);
+    const to = new Date(from);
+    to.setDate(from.getDate() + 7);
+    const day = localDay(from);
+    if (done.has(day) || (oldest && day < oldest)) continue;
+    weeks.push({ from: day, to: localDay(to) });
+  }
+  const skipped = Math.max(0, weeks.length - WEEKS_TO_AUDIT_MAX);
+  return { weeks: weeks.slice(skipped), skipped };
+}
+
 /** Milliseconds since the epoch for an ISO timestamp, or null. */
 const ms = (s) => (s ? Date.parse(s) : null);
 
@@ -353,6 +388,6 @@ function fixSplits(runs, fixes, win) {
 
 module.exports = {
   fixesFrom, fixSplits,
-  parseArgs, windowFrom, parseDay, localDay, ms, median, p90, round, sum, countBy, run, timeoutMs, stripHeredocBodies, stripLiterals, printElapsed, repoRoot, commonRepoDir,
+  parseArgs, windowFrom, weeksToAudit, WEEKS_TO_AUDIT_MAX, parseDay, localDay, ms, median, p90, round, sum, countBy, run, timeoutMs, stripHeredocBodies, stripLiterals, printElapsed, repoRoot, commonRepoDir,
   loadConfig, repoNameFromUrl, parseYaml, globToRegex, redact,
 };

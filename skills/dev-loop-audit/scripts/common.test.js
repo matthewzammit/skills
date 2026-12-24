@@ -34,6 +34,29 @@ test('--days and --from/--to windows', () => {
   assert.throws(() => windowFrom({ from: '2026-10-02', to: '2026-10-01' }), /ends before/);
 });
 
+test('weeksToAudit: every week since the newest trend row, so a skipped week is read next time', () => {
+  const { weeksToAudit } = require('./common.js');
+  const thu = new Date(2026, 11, 24, 10, 0); // Thursday 2026-12-24
+  // The week of 12-07 was skipped: the run reads 12-07 and 12-14.
+  assert.deepStrictEqual(weeksToAudit(['2026-11-23', '2026-11-30'], thu).weeks, [
+    { from: '2026-12-07', to: '2026-12-14' },
+    { from: '2026-12-14', to: '2026-12-21' },
+  ]);
+  // A gap behind a later week is found too, and rows may be out of order.
+  assert.deepStrictEqual(weeksToAudit(['2026-12-14', '2026-11-30'], thu).weeks, [{ from: '2026-12-07', to: '2026-12-14' }]);
+  // Up to date: nothing.
+  assert.deepStrictEqual(weeksToAudit(['2026-11-30', '2026-12-07', '2026-12-14'], thu).weeks, []);
+  // No rows: last week only.
+  assert.deepStrictEqual(weeksToAudit([], thu).weeks, [{ from: '2026-12-14', to: '2026-12-21' }]);
+  // A Monday-morning run counts the week that just ended.
+  assert.deepStrictEqual(weeksToAudit(['2026-12-07'], new Date(2026, 11, 21, 8, 30)).weeks, [{ from: '2026-12-14', to: '2026-12-21' }]);
+  // Too many: the newest four, the count left out, and nothing past the look-back (8 weeks).
+  const long = weeksToAudit(['2026-10-05'], thu);
+  assert.strictEqual(long.weeks.length, 4);
+  assert.strictEqual(long.weeks[3].from, '2026-12-14');
+  assert.strictEqual(long.skipped, 4);
+});
+
 test('median and p90 (nearest rank)', () => {
   assert.strictEqual(median([3, 1, 2]), 2);
   assert.strictEqual(median([1, 2, 3, 4]), 2.5);
