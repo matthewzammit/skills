@@ -7,6 +7,8 @@
 **Find what slows down your CI, git hooks and agents.** Run it any time, or every Monday. It ranks every problem by
 minutes lost, double-checks the biggest ones, keeps a trend, and builds the fixes you pick.
 
+Every month or so, a [deep run](#deep-run) goes further: it finds where your agents wait and what could be much faster.
+
 It checks three areas:
 
 1. **CI (GitHub Actions).** Failed and flaky runs, slow jobs, billed minutes, and code on main with no passing run.
@@ -37,7 +39,7 @@ scripts in `scripts/` by hand with Node for the CI and hooks numbers, and follow
 | `/dev-loop-audit deep` | Every 1 to 3 months, by hand | Charges every minute of the last 4 weeks to a command, finds what could be many times faster, and ranks it by size of win and risk. **Uses a lot of tokens.** |
 
 When installed as a Claude Code plugin, the command is `/matthewzammit-skills:dev-loop-audit`. It also starts when you ask
-"why is CI so slow?" or "audit our pipeline".
+"why is CI so slow?", "audit our pipeline" or "where were my agents' tool calls slow?".
 
 It is **read-only until you pick**: it writes only its report and a row in `trend.csv`. When you pick fixes, it
 builds them on a branch and opens a pull request. It never merges.
@@ -52,6 +54,33 @@ faster and the risk of each, and builds only the ones you pick. It never runs on
 The weekly run looks for known kinds of waste, so it misses fixes that cost only minutes a week. The deep run charges
 every minute to a command, reads the source of the slowest helpers and proves each fix by replaying real past calls.
 You can also just ask: "where were tool calls slow, how much time is spent waiting, and what could be 10x faster?"
+
+It stops twice to ask you, and nothing is built before the second yes:
+
+```
+ time map  ──▶  STOP: the cost  ──▶  up to 4 helpers  ──▶  STOP: the list  ──▶  builds
+ (scripts)      full, one group,     read the slow         you pick the         your picks,
+                or just the map      commands' code        numbers              each one proven
+```
+
+The list looks like this. Made-up numbers:
+
+```
+Waiting, last 4 weeks: 31 h (tools 22 h, helper agents 6 h, background jobs 3 h)
+
+Big wins (50 minutes or more)
+  1. Every push blocks the agent for 30 s.
+     Fix: push in the background. ~180 min, moved: it still runs, nobody waits. 10x: yes, for the
+     wait only. Risk: medium, an edit during the push could spoil the check.
+  2. Log waits that never end. The word comes, but the wait runs to its limit.
+     Fix: stop on the match. Saves ~55 min, gone. 10x: yes. Risk: low.
+
+Medium wins (20 to 49 minutes)
+  3. The ticket lookup reads its pages one by one.
+     Fix: read them together. Saves ~25 min, gone. Not 10x, about 5x. Risk: low.
+
+Which should I build? Numbers, 'all low risk' or 'none'.
+```
 
 What one real run found and built:
 
@@ -334,6 +363,8 @@ a known item never reads as one the last run missed. Each report also keeps what
   records CI as "not checked" and still covers hooks and agent time. Code review in another tool is fine: the pull
   requests and their runs stay on GitHub.
 - Node 18 or newer. The scripts have no dependencies and do not install anything.
+- For the deep run, a few weeks of transcripts. Claude Code deletes them after 30 days unless you raise
+  `cleanupPeriodDays` in its settings.
 
 ## The weekly run
 
@@ -343,7 +374,8 @@ steps by hand are in [templates/weekly-routine.md](templates/weekly-routine.md).
 
 ## Privacy
 
-Transcripts never leave your machine. The scripts mask anything that looks like a token or password before they
+The scripts read your transcripts on your machine and send them nowhere. Claude then reads the numbers and some of the
+commands and results behind them, as it does in any session. The scripts mask anything that looks like a token or password before they
 store or print a command, and the report quotes commands, not your conversations.
 
 ## Credits

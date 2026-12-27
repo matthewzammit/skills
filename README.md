@@ -36,7 +36,7 @@ anything and check their own work. They work in Claude Code, Cursor, Codex and [
 <tr><th width="200" align="left">Skill</th><th align="left">What it does</th><th width="200" align="left">When you run it</th></tr>
 <tr><td><a href="skills/code-quality-review/">code-quality-review</a></td><td>Reviews your whole codebase with a team of agents and turns what they find into small pull requests, each reviewed and checked in the running app. Finds implicit state machines too.</td><td>Once per quarter, or before a big release</td></tr>
 <tr><td><a href="skills/adversarial-audit/">adversarial-audit</a></td><td>Asks what can really break or be attacked. Reads your whole codebase like an attacker, proves every finding with a second agent, and hands back only the few that matter, ranked, with a Top 5 fix order and a plain summary.</td><td>Before a launch, at a milestone, or after an auth or data change</td></tr>
-<tr><td><a href="skills/dev-loop-audit/">dev-loop-audit</a></td><td>Finds what slows down your CI, git hooks and agents, ranked by minutes lost, with the fixes. A deep run finds where agents' tool calls wait.</td><td>Every Monday, or any time</td></tr>
+<tr><td><a href="skills/dev-loop-audit/">dev-loop-audit</a></td><td>Finds what slows down your CI, git hooks and agents, ranked by minutes lost, with the fixes. Its deep run finds where your agents wait and what could be much faster. The deep run uses a lot of tokens, so it says the cost first.</td><td>Every Monday, or any time. The deep run: every 1 to 3 months</td></tr>
 <tr><td><a href="skills/tests-cleanup/">tests-cleanup</a></td><td>Finds tests that prove nothing, proves it by breaking your code on purpose, and removes only the ones you pick. Says the cost first: it uses a lot of tokens.</td><td>Every 3 months, or when tests pile up</td></tr>
 <tr><td><a href="skills/retro-session/">retro-session</a></td><td>Finds what went wrong in an agent session, including failures a quick read misses, and fixes them with checks, hooks and scripts. Keeps a record, so a problem that comes back is fixed at its cause.</td><td>After a long session</td></tr>
 <tr><td><a href="skills/verify-setup/">verify-setup</a></td><td>Sets up your repo so agents prove their work before each commit: a verify skill, the right checks for each change, and a stamp on every commit that says what ran. You look at the result.</td><td>Once per repo, then after a week</td></tr>
@@ -154,8 +154,13 @@ The changelog lists every change, but nobody reads it. This is the short version
 It double-checks the biggest problems, keeps a trend week to week, and builds the fixes you pick. Most audits look
 only at CI.
 
-A deep run (`/dev-loop-audit deep`) finds where agents' tool calls wait and what could be much faster; it uses a lot
-of tokens, so it shows the cost and a list first.
+**The deep run** (`/dev-loop-audit deep`) answers "where do my agents wait, and what could be 10x faster?" It puts every
+minute of the last 4 weeks on a command, reads the code of the slowest ones to find the cause, and gives you a list
+ranked by size of win and risk. On our app the weekly run had missed eleven fixes that it found: release scripts went
+from 38 s to 7 s, and a ticket search from 14.5 s to under 3 s.
+
+It uses a lot of tokens (about 15 million for us), so it shows you the time map and the cost first, and waits for your
+yes.
 
 Thanks to:
 
