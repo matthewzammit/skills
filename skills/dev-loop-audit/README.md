@@ -223,7 +223,8 @@ Speed: how long does a push take?
   audit proposes a test budget and an area-by-area clean-up that keeps one strong test per behaviour. OpenClaw cut
   417,906 net test lines this way. Before deleting, two weeks of evidence: each fixed test failure logged as a caught
   regression or a change detector (a test that broke only because the code changed). Tests for authorization,
-  privacy, migrations and concurrency are never deleted.
+  privacy, migrations and concurrency are never deleted. For the clean-up itself, use
+  [tests-cleanup](../tests-cleanup/).
 - **Test order and leaks**: one run in random order (Jest `--randomize`, Vitest `sequence.shuffle`,
   pytest-randomly) with the seed printed. A test that fails only out of order has a leak; fix it, never retry it.
 
