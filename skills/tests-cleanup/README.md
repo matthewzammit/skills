@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="../../assets/test-cleanup.png" alt="Test cleanup: your test suite on the left, with its tests, the breaks and the locked good tests; your agents in the middle; on the right the findings, one that can go, one that notices nothing and one that stays because it is the only catcher, with the numbers of one real run." width="100%">
+  <img src="../../assets/tests-cleanup.png" alt="Tests cleanup: your test suite on the left, with its tests, the breaks and the locked good tests; your agents in the middle; on the right the findings, one that can go, one that notices nothing and one that stays because it is the only catcher, with the numbers of one real run." width="100%">
 </p>
 
-# Test cleanup
+# Tests cleanup
 
 **Which of your tests prove nothing?** AI agents write tests fast and seldom delete one. This skill finds the tests
 that would not be missed, proves it by breaking your code on purpose, and hands you a numbered list. You pick. It
@@ -85,25 +85,25 @@ week.
 
 | You want | Use |
 |---|---|
-| To remove tests that prove nothing | **test-cleanup** |
+| To remove tests that prove nothing | **tests-cleanup** |
 | Faster CI, hooks and agents, checked weekly | [dev-loop-audit](../dev-loop-audit/) |
 | Better code, landed as small pull requests | [code-quality-review](../code-quality-review/) |
 
 ## Install
 
-Follow [Install](../../README.md#install-30-seconds) in the main README, and pick test-cleanup when it asks. Best in
+Follow [Install](../../README.md#install-30-seconds) in the main README, and pick tests-cleanup when it asks. Best in
 an agent that can start helper agents (subagents).
 
 ## Run it
 
 | You type | What happens |
 |---|---|
-| `/test-cleanup` | Cost first, then the sample. |
-| `/test-cleanup full` | Cost first, then every test file. |
-| `/test-cleanup cut 1 4 7` | Removes those items from the last list. |
-| `/test-cleanup resume` | Picks up where a run stopped. |
+| `/tests-cleanup` | Cost first, then the sample. |
+| `/tests-cleanup full` | Cost first, then every test file. |
+| `/tests-cleanup cut 1 4 7` | Removes those items from the last list. |
+| `/tests-cleanup resume` | Picks up where a run stopped. |
 
-When installed as a Claude Code plugin, the command is `/matthewzammit-skills:test-cleanup`.
+When installed as a Claude Code plugin, the command is `/matthewzammit-skills:tests-cleanup`.
 
 ## What it will not do
 

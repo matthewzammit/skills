@@ -31,7 +31,7 @@ private first.
 - **The last word says the job**: an **audit** checks against a standard and gives a ranked report, with fixing
   optional (`weekly-audit`, `dev-loop-audit`, `adversarial-audit`); a **review** reads the code and lands the fixes
   as pull requests (`code-quality-review`); a **pass** goes over a product one section at a time (`qol-pass`); a
-  **cleanup** finds what can go and removes only what you pick (`test-cleanup`). Pick the word that fits a new skill,
+  **cleanup** finds what can go and removes only what you pick (`tests-cleanup`). Pick the word that fits a new skill,
   so the names keep meaning one thing each.
 - **A skill ships complete**: its banner (`assets/<name>.svg` and `.png`, in the layout of the others), a pill on
   both top banners (`assets/banner-dark.svg`, `assets/banner-light.svg`, rendered to the next `-vN.png` name, since

@@ -124,7 +124,7 @@ transcripts; say so under "Not checked".
      checks which internal function was called.
    Never delete tests for authorization, privacy, data migrations or concurrency, even when they never failed: they
    guard the bugs that cost the most and happen the least.
-   For the clean-up, name the [test-cleanup](../../test-cleanup/) skill when it is installed; if it is not, suggest it.
+   For the clean-up, name the [tests-cleanup](../../tests-cleanup/) skill when it is installed; if it is not, suggest it.
    Installing it is the person's choice.
    Report the trend, not a target: a share can fall because the code grew.
 12. **Test order and leaks:** tests that pass only in their usual order hide a leak (state left in a module, a mock

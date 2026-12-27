@@ -1,4 +1,4 @@
-# Test cleanup: <repo>
+# Tests cleanup: <repo>
 
 <date>. <Sample | Full run> over <n> of <total> test files. Suite: <tests> tests, green in <time>.
 

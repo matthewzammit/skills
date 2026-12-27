@@ -14,7 +14,7 @@
   <rect width="1280" height="640" fill="#0a0a0a"/>
 
   <!-- Title -->
-  <text x="62" y="94" fill="#ffffff" font-size="50" font-weight="300" letter-spacing="-1">Test cleanup</text>
+  <text x="62" y="94" fill="#ffffff" font-size="50" font-weight="300" letter-spacing="-1">Tests cleanup</text>
   <text x="64" y="140" fill="#a3a3a3" font-size="21">Finds tests that prove nothing. Proves it, then removes only what you pick.</text>
 
   <!-- Inputs card -->

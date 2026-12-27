@@ -1,10 +1,10 @@
 ---
-name: test-cleanup
+name: tests-cleanup
 description: "Finds tests that prove nothing, proves it by breaking the code on purpose, gives you a numbered list and removes only the ones you pick, in one pull request. Use when someone says there are too many tests, asks to remove junk, useless or duplicate tests, or has a slow test suite full of AI-written tests. It uses a lot of tokens, so it says the estimated cost first and waits. For slow CI use dev-loop-audit instead."
 argument-hint: "[full | cut <numbers> | resume]"
 ---
 
-# Test cleanup
+# Tests cleanup
 
 Find the tests that would not be missed, prove it, and remove only the ones the person picks. A test earns its place
 when some mistake turns it red and no other test goes red for it. You are the **lead**: you brief helpers, run the
@@ -24,7 +24,7 @@ step 5 and treat the sample batches like the rest.
 
 ## 0. Read the repo
 
-Read the config, `~/.claude/test-cleanup/<repo>/config.json` (`<repo>` is the last part of the remote's path, or the
+Read the config, `~/.claude/tests-cleanup/<repo>/config.json` (`<repo>` is the last part of the remote's path, or the
 folder name). On the first run, find these and write it:
 
 ```json
@@ -38,7 +38,7 @@ folder name). On the first run, find these and write it:
 ```
 
 Also read the coverage bar and the repo's own rules on tests. A rule the repo wrote down wins over this skill's
-reasons to cut. `records` is a folder the repo already uses for reports, or `~/.claude/test-cleanup/<repo>/runs/`.
+reasons to cut. `records` is a folder the repo already uses for reports, or `~/.claude/tests-cleanup/<repo>/runs/`.
 Each run gets `<records>/<date>/`, the **run folder**, with a `run.md`: the answers, the numbers and a tick per step
 and batch.
 
