@@ -1,6 +1,6 @@
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/banner-dark-v8.png">
-  <img src="assets/banner-light-v8.png" alt="matthewzammit/skills: skills for product teams building with AI agents. figma-from-code, dev-loop-audit, qol-pass, code-quality-review, adversarial-audit, weekly-audit, weekly-progress-note, retro-session, verify-setup, tests-cleanup, performance-cost-audit." width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/banner-dark-v9.png">
+  <img src="assets/banner-light-v9.png" alt="matthewzammit/skills: skills for product teams building with AI agents. figma-from-code, dev-loop-audit, qol-pass, code-quality-review, adversarial-audit, weekly-audit, weekly-progress-note, retro-session, verify-setup, tests-cleanup, performance-cost-audit, compute-audit." width="100%">
 </picture>
 
 # Skills for product teams building with AI agents
@@ -39,6 +39,7 @@ anything and check their own work. They work in Claude Code, Cursor, Codex and [
 <tr><td><a href="skills/dev-loop-audit/">dev-loop-audit</a></td><td>Finds what slows down your CI, git hooks and agents, ranked by minutes lost, with the fixes. Its deep run finds where your agents wait and what could be much faster. The deep run uses a lot of tokens, so it says the cost first.</td><td>Every Monday, or any time. The deep run: every 1 to 3 months</td></tr>
 <tr><td><a href="skills/tests-cleanup/">tests-cleanup</a></td><td>Finds tests that prove nothing, proves it by breaking your code on purpose, and removes only the ones you pick. Says the cost first: it uses a lot of tokens.</td><td>Every 3 months, or when tests pile up</td></tr>
 <tr><td><a href="skills/performance-cost-audit/">performance-cost-audit</a></td><td>Finds what makes your app slow or costs money, proves it, asks whether it is worth doing, and builds only what you pick. The full run uses a lot of tokens, so it says the estimate first.</td><td>Before a big launch, when a bill jumps, or when users say it is slow</td></tr>
+<tr><td><a href="skills/compute-audit/">compute-audit</a></td><td>Finds where you were bottlenecked by CPU, RAM and compute while agents worked, and how your codebase and workflows can use less, ranked by size of win and level of risk. Says the cost first: it can use a lot of tokens. Waits for your go-ahead.</td><td>When your computer is slow, freezes or fills up, or every 1 to 3 months</td></tr>
 <tr><td><a href="skills/retro-session/">retro-session</a></td><td>Finds what went wrong in an agent session, including failures a quick read misses, and fixes them with checks, hooks and scripts. Keeps a record, so a problem that comes back is fixed at its cause.</td><td>After a long session</td></tr>
 <tr><td><a href="skills/verify-setup/">verify-setup</a></td><td>Sets up your repo so agents prove their work before each commit: a verify skill, the right checks for each change, and a stamp on every commit that says what ran. You look at the result.</td><td>Once per repo, then after a week</td></tr>
 <tr><td><a href="skills/weekly-audit/">weekly-audit</a></td><td>Reviews every change of the week for security, accessibility, design and code quality, with the review skills you install. Every finding is checked against the code.</td><td>Every Monday, or any time</td></tr>
@@ -308,6 +309,24 @@ The quick run uses no helpers. The full run uses a lot of tokens (about 12 milli
 first and waits for your yes.
 
 [Read more about the performance and cost audit](skills/performance-cost-audit/)
+
+<br>
+
+#### #12: Stop running out of CPU, memory and disk
+
+<p align="center">
+  <img src="assets/compute-audit.png" alt="Compute audit: your computer's history on the left, your agents in the middle, and on the right wins ranked by size and level of risk." width="100%">
+</p>
+
+[**compute-audit**](skills/compute-audit/) answers one question: "Audit my history and find where we were bottlenecked
+by CPU, RAM and compute. How can we use less compute? Rank by size of win and level of risk, and wait for my
+go-ahead." It reads the load, swap and disk numbers your agents already printed, the heavy jobs that ran at once, and
+what holds the memory now, then lists codebase and workflow wins.
+
+It can use a lot of tokens, so it shows the free numbers and the cost first. Its steps come from one audit done by hand
+and have not been run end to end as this skill yet.
+
+[Read more about the compute audit](skills/compute-audit/)
 
 ## Contributing
 
