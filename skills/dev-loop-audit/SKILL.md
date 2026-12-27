@@ -1,7 +1,7 @@
 ---
 name: dev-loop-audit
-description: Development loop audit for a repo - CI, git hooks and AI agent time over a week (GitHub Actions failures, flakes, holes on the main branch, slow jobs and billed minutes; local hooks and the pre-push gate; Claude Code's own waits, retries and simulator or browser checks), ranks every problem by minutes lost, keeps a trend, and asks which fixes to build. Use when someone asks why CI or the agent is slow or flaky, wants a CI or pipeline audit, or wants a weekly audit scheduled.
-argument-hint: "[setup | last week | last 7 days | YYYY-MM-DD YYYY-MM-DD]"
+description: "Development loop audit for a repo - CI, git hooks and AI agent time (failures, flakes, holes on the main branch, slow jobs, billed minutes, slow pre-push gate, Claude Code's waits and retries), ranked by minutes lost, with a trend and fixes to pick. Use when someone asks why CI or the agent is slow or flaky, wants a CI audit, or wants a weekly audit scheduled. Its `deep` mode audits weeks of agent history: use it when asked where tool calls were slow, to audit my history for slow tool calls, how much time agents spend waiting, or what could be 10x faster, ranked by size of win and level of risk. `deep` uses a lot of tokens, so it shows the cost and a list before building anything."
+argument-hint: "[setup | deep | last week | last 7 days | YYYY-MM-DD YYYY-MM-DD]"
 ---
 
 # Dev loop audit
@@ -18,6 +18,14 @@ that are the record and the trend row.
 
 Scripts (Node 18+, no installs) are in `${CLAUDE_SKILL_DIR}/scripts/`. Run them from the repo root. Put their
 output in a scratch folder (`$OUT` below), never in the repo.
+
+## Deep run
+
+`$ARGUMENTS` starts with `deep`, or the person asks where tool calls are slow, how much time agents spend waiting,
+what could be 10x faster, or for a ranking of wins by size and risk: do step 1, then follow
+[references/deep.md](references/deep.md) **instead of** steps 2 to 7. It charges every minute of the last 4 weeks to
+a kind of command, reads the source of the slowest ones, and builds only what the person picks. It uses a lot of
+tokens, so it shows the free numbers and the cost, and stops, before it digs.
 
 ## 1. Setup (first run only)
 
@@ -41,7 +49,8 @@ Measure each week on its own (step 3, one `$OUT` folder each) and append one tre
 that covers them all, with the numbers per week and the newest week first. No trend file yet: last week only.
 "last 7 days" is `--days 7`; two dates are `--from A --to B` (`--to` is the day after the last day): these read
 exactly that window.
-Read the record folder's `trend.csv` and the last report, so you know last week's numbers and past fixes. In the
+Read the record folder's `trend.csv`, the last weekly report (`YYYY-MM-DD.md`) and the newest `deep-*.md`, if any (check
+that its built fixes hold), so you know last week's numbers and past fixes. In the
 last report, read its findings, "Proposed fixes" and "Built" sections too: step 7 labels each finding and fix
 against them. For each fix it proposed and did not build, check where it stands now: built on a branch or in an open
 pull request and not merged, merged to the main branch, or still waiting on a person's decision.
@@ -142,6 +151,9 @@ Reply in the chat, short:
   need an account, a secret or a bigger bill come last, as one list with the monthly cost of each.
 
 Then ask: "Which should I build? Numbers, 'all' or 'none'." **Stop and wait.**
+
+When no `deep-*.md` is under 3 months old, or agent wall time per call grew three weeks in a row, suggest
+`/dev-loop-audit deep` once, in one line. Never start it.
 
 Done when: the person has the list and the question.
 

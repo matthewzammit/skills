@@ -237,8 +237,12 @@ function readBackWaits(bySession, events) {
   return out;
 }
 
-function compute(data, ci, fixes = null, checks = null) {
-  const calls = data.calls.map((r) => ({
+/**
+ * The calls with their start and end in ms, and `wait` on the ones that are not the tool's time: a question or a plan
+ * waiting on the person, a call over 30 minutes, or one that sat across a machine stall (`stalled`).
+ */
+function markWaits(rawCalls) {
+  const calls = rawCalls.map((r) => ({
     ...r, t0: ms(r.ts_use), t1: r.ts_res ? ms(r.ts_res) : null, wait: WAITS_ON_PERSON.has(r.name) || r.tool_s > STALLED_S,
   }));
   const stalls = machineStalls(calls);
@@ -248,6 +252,11 @@ function compute(data, ci, fixes = null, checks = null) {
       r.wait = true;
     }
   }
+  return { calls, stalls };
+}
+
+function compute(data, ci, fixes = null, checks = null) {
+  const { calls, stalls } = markWaits(data.calls);
   const bySession = new Map();
   for (const r of calls) {
     if (!bySession.has(r.session)) bySession.set(r.session, []);
@@ -723,4 +732,4 @@ if (require.main === module) {
   try { main(); printElapsed(); } catch (e) { console.error(e.message); printElapsed(); process.exit(1); }
 }
 
-module.exports = { machineStalls, rerunGreen, fixLoops, checkKey, readyClipped, compute, trendRow, appendTrend, unionMin, shape, timeShape, TREND_COLUMNS };
+module.exports = { markWaits, machineStalls, rerunGreen, fixLoops, checkKey, readyClipped, compute, trendRow, appendTrend, unionMin, shape, timeShape, TREND_COLUMNS };
