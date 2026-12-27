@@ -13,7 +13,8 @@ work on a simulator or in a browser). Agent time is often the biggest cost and t
 A fourth list asks where agent work is **not proven**: stamps on commits, checks re-run until green, a verify step.
 
 A slow app for its users, or what it costs to run, is not this skill: use
-[performance-cost-audit](../performance-cost-audit/).
+[performance-cost-audit](../performance-cost-audit/). A computer that runs out of CPU, memory or disk is
+[compute-audit](../compute-audit/).
 
 Talk to the person in short, plain sentences, with a recommendation. Every number comes from a script or a
 command; an estimate says "estimated". **Read-only until the person picks fixes**: the only files you write before
