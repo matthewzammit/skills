@@ -277,3 +277,56 @@ test('the config\'s verify commands get the verify tag', () => {
   assert.ok(tagCall({ name: 'Bash', cmd: './scripts/check-all.sh' }, compileConfig({ verification: { commands: ['check-all'] } })).includes('verify'));
   assert.ok(!tagCall({ name: 'Bash', cmd: './scripts/check-all.sh' }, compileConfig({})).includes('verify'));
 });
+
+const note = (useId, extra = '') => `<task-notification>\n<task-id>t-${useId}</task-id>\n${useId ? `<tool-use-id>${useId}</tool-use-id>\n` : ''}${extra}<status>completed</status>\n</task-notification>`;
+const queued = (ts, text, operation = 'enqueue') => ({ type: 'queue-operation', operation, sessionId: 's1', timestamp: ts, content: text });
+const attached = (ts, text) => ({ type: 'attachment', sessionId: 's1', timestamp: ts, attachment: { type: 'queued_command', prompt: text, origin: { kind: 'task-notification' } } });
+const userBack = (ts, text) => ({ type: 'user', sessionId: 's1', timestamp: ts, origin: { kind: 'task-notification' }, message: { content: text } });
+const launch = (id, name = 'Bash', input = { command: 'npm test' }) => use(id, '2026-10-20T09:00:00.000Z', name, input);
+
+test('a queued or attached hand-back counts, a delivery or another queued message does not', () => {
+  const { state } = parse([
+    launch('a'), launch('b'),
+    queued('2026-10-20T09:05:00.000Z', note('a')),
+    queued('2026-10-20T09:05:01.000Z', note('a'), 'remove'),
+    attached('2026-10-20T09:06:00.000Z', note('b')),
+    queued('2026-10-20T09:07:00.000Z', 'a message the person typed while the agent worked'),
+    { type: 'attachment', sessionId: 's1', timestamp: '2026-10-20T09:08:00.000Z', attachment: { type: 'prompt_snapshot', prompt: note('a') } },
+  ]);
+  assert.deepStrictEqual(state.agentEvents.map((e) => e.use_id), ['a', 'b']);
+});
+
+test('one hand-back written twice counts once, at its first time; the same text hours later counts again', () => {
+  const { state } = parse([
+    launch('a'),
+    queued('2026-10-20T09:05:00.000Z', note('a')),
+    attached('2026-10-20T09:05:00.001Z', note('a')),
+    userBack('2026-10-20T09:05:40.000Z', note('a')),
+    queued('2026-10-20T11:00:00.000Z', note('a')),
+  ]);
+  assert.deepStrictEqual(state.agentEvents.map((e) => e.ts), ['2026-10-20T09:05:00.000Z', '2026-10-20T11:00:00.000Z']);
+});
+
+test('a hand-back marks its call as a background launch and names the tool; a subagent\'s own job is dropped', () => {
+  const { state, calls } = parse([
+    launch('a'), launch('g', 'Agent', { description: 'x', prompt: 'y' }),
+    use('early', '2026-10-18T09:00:00.000Z', 'Bash', { command: 'sleep 1' }), // launched before the window
+    queued('2026-10-20T09:05:00.000Z', note('a')),
+    queued('2026-10-20T09:06:00.000Z', note('g')),
+    queued('2026-10-20T09:07:00.000Z', note('toolu_of_a_subagent')),
+    queued('2026-10-20T09:08:00.000Z', note('early')),
+    userBack('2026-10-20T09:09:00.000Z', '<task-notification>old shape, no id</task-notification>'),
+  ]);
+  assert.ok(calls.every((c) => c.bg));
+  assert.deepStrictEqual(state.agentEvents.map((e) => e.tool), ['Bash', 'Agent', 'Bash', undefined]);
+});
+
+test('a hand-back with only a task id finds the launch that printed it', () => {
+  const { state } = parse([
+    use('m', '2026-10-20T09:00:00.000Z', 'Monitor', { command: 'tail -f log' }),
+    result('m', '2026-10-20T09:00:01.000Z', 'Monitor started (task b12, expires in 10m)'),
+    queued('2026-10-20T09:05:00.000Z', '<task-notification>\n<task-id>b12</task-id>\n<event>ready</event>\n</task-notification>'),
+  ]);
+  assert.strictEqual(state.agentEvents[0].use_id, 'm');
+  assert.strictEqual(state.agentEvents[0].tool, 'Monitor');
+});

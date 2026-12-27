@@ -48,7 +48,7 @@ replaced, so a re-run does not double it. Rows stay in date order, so a skipped 
 | `ci_queue_median_s` | Job queue wait in successful CI runs |
 | `ci_billed_min` | Estimated billed minutes, all workflows |
 | `agent_sessions`, `agent_calls` | Main-thread sessions and tool calls |
-| `agent_wall_min`, `agent_model_min` | Tool wall time (union) and model time between calls (time waiting on a background subagent is not in it) |
+| `agent_wall_min`, `agent_model_min` | Tool wall time (union) and model time between calls (time waiting on a background agent or job is not in it; older rows count differently, see `job_wait_min`) |
 | `calls_over_60s_min` | Minutes in calls over 60 s |
 | `sleep_only_calls`, `sleep_nominal_min` | Calls that only sleep; nominal sleep minutes in all calls |
 | `retries`, `hook_refusals` | Same failed command run again; calls a hook refused |
@@ -57,12 +57,13 @@ replaced, so a re-run does not double it. Rows stay in date order, so a skipped 
 | `gate_then_push`, `gate_then_push_min` | Gate commands run by hand in the foreground and followed by a push in the same session within 30 minutes; their minutes. Added later, so a trend file from before has empty cells for older weeks |
 | `qa_inputs`, `qa_wall_min`, `qa_model_min`, `qa_per_input_s` | Taps and clicks; QA time; QA time per input |
 | `check_step_median_s`, `batched_step_share` | Input to screen seen; share of inputs whose look shared the message |
-| `agent_wait_min` | Minutes the main thread waited for a background subagent: from a background `Agent` launch to its hand-back or the call that reads its result back, and any gap before a hand-back (references/checks-agent-time.md "Agent wait"). Added later, so a trend file from before has empty cells for older weeks |
+| `agent_wait_min` | Minutes the main thread sat idle for a background agent: the gap where its hand-back lands, up to the hand-back (references/checks-agent-time.md "Agent wait and job wait"). Added later, so a trend file from before has empty cells for older weeks |
 | `until_misses`, `until_miss_min` | Calls that waited with `--until` and whose output says the wait timed out or matched nothing; their minutes. Added later, like `agent_wait_min` |
 | `ci_stuck_queued` | CI runs still queued or in progress more than 6 hours after they were created, at audit time (ids in `ci.txt`). Added later, like `agent_wait_min` |
 | `agent_commits`, `verified_share` | Agent commits in the window; the share with a stamp that says how they were checked (not `none`, not unstamped), 0 to 1. Empty when the repo has no history for the window. Added later, like `agent_wait_min` |
 | `test_waits_added` | Sleeps and retries added to test files in the window (`checks.json`). Added later |
 | `rerun_green`, `fix_loops` | Checks that failed then passed with no edit between; checks that failed 4 or more times in a row before the person was asked. Added later |
 | `verify_median_s` | Median time of the verify commands in the config's `verification.commands`. Empty when none are named. Added later |
+| `job_wait_min` | Minutes before a background job's hand-back (a `Bash` or `Monitor` launch) in the gap where it lands. Last column, added later. `agent_wait_min` and `agent_model_min` from rows without it do not compare with rows that have it: they counted job waits as agent waits, and missed most hand-backs |
 
 Compare weeks per input, not in totals: the amount of testing moves a lot from week to week.

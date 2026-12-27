@@ -37,10 +37,14 @@ N back. If the last report read this window in part: which findings are new only
 | Billed minutes | | | |
 | Push median / p90 | | | |
 | Agent wall / model | | | |
+| Waiting on agents / on background jobs | | | |
 | Sleep-only calls / nominal sleep | | | |
 | QA per input | | | |
 | Check step median / batched share | | | |
 | Verify step median / p90 | | | |
+
+<`agent_wait_min` and model time from before job waits were counted apart do not compare; say so when last
+week's row has no `job_wait_min`.>
 
 <What got slower and from when; what got faster. The longest job chain and its slowest steps.>
 

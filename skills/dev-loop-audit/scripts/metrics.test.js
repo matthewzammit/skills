@@ -138,22 +138,23 @@ test('time up to a subagent hand-back is agent wait, not model time', () => {
   assert.strictEqual(none.agent.agent_wait_min, 0);
 });
 
-test('a gap inside a background agent launch counts as agent wait until its hand-back or read-back', () => {
+test('agent wait is the gap where its hand-back lands, not the time from launch, and else the gap before the read-back', () => {
   // A background Agent call at 0 to 1 s, then calls at 100 and 300 s. Its own hand-back lands at 250 s, inside the
   // second gap but after another agent's hand-back at 120 s that names a different call.
   const launch = call(0, 1, { name: 'Agent', bg: true, agent_id: 'a123' });
   const d = data([launch, call(100, 110), call(300, 310), call(320, 330)]);
   d.agent_events = [{ session: 'sess-0001', ts: t(120), use_id: 'other' }, { session: 'sess-0001', ts: t(250), use_id: launch.id }];
   const M = compute(d);
-  // wait: 1 to 100 s (99 s) and 110 to 250 s (140 s); model: 250 to 300 s (50 s) and 310 to 320 s (10 s)
-  assert.strictEqual(M.agent.agent_wait_min, 4); // 239 s
-  assert.strictEqual(M.agent.model_min, 1);
+  // wait: 110 to 250 s (140 s); model: 1 to 100 s (99 s, working on), 250 to 300 s (50 s) and 310 to 320 s (10 s)
+  assert.strictEqual(M.agent.agent_wait_min, 2.3);
+  assert.strictEqual(M.agent.model_min, 2.7); // 159 s
+  assert.deepStrictEqual(M.agent.background_wait_examples.map((e) => [e.min, e.on]), [[2.3, 'agent']]);
 
   // No notification: the wait ends at the call that reads the result back by the agent id.
   const l2 = call(0, 1, { name: 'Agent', bg: true, agent_id: 'b456' });
   const back = compute(data([l2, call(60, 70), call(130, 131, { name: 'Read', path: '/tmp/tasks/b456.output' }), call(161, 170)]));
-  assert.strictEqual(back.agent.agent_wait_min, 2); // 1 to 60 s and 70 to 130 s
-  assert.strictEqual(back.agent.model_min, 0.5); // 131 to 161 s
+  assert.strictEqual(back.agent.agent_wait_min, 1); // 70 to 130 s
+  assert.strictEqual(back.agent.model_min, 1.5); // 1 to 60 s and 131 to 161 s
 
   // A foreground Agent call opens no wait, and a background one with no end in the window counts nothing.
   const fg = compute(data([call(0, 1, { name: 'Agent', agent_id: 'c1' }), call(60, 70)]));
@@ -321,7 +322,6 @@ test('a full gate run by hand, then a push in the same session within 30 minutes
   const row = trendRow(M).split(',');
   assert.strictEqual(row[TREND_COLUMNS.indexOf('gate_then_push')], '1');
   assert.strictEqual(row[TREND_COLUMNS.indexOf('gate_then_push_min')], '2');
-  assert.strictEqual(TREND_COLUMNS.at(-1), 'gate_then_push_min');
 });
 
 test('a gate run with no push after it, a background gate run, and a push 2 h later are not counted', () => {
@@ -391,4 +391,44 @@ test('appendTrend keeps rows in date order when a skipped week is read late', ()
   appendTrend(file, row('2026-12-07'));
   const weeks = fsm.readFileSync(file, 'utf8').trim().split('\n').slice(1).map((l) => l.split(',')[0]);
   assert.deepStrictEqual(weeks, ['2026-11-30', '2026-12-07', '2026-12-14']);
+});
+
+const handBack = (sec, tool) => ({ session: 'sess-0001', ts: t(sec), ...(tool ? { tool } : {}) });
+const waitsFor = (calls, events) => compute({ ...data(calls), agent_events: events }).agent;
+
+test('a job hand-back is job wait, an agent hand-back is agent wait, neither is model time', () => {
+  const calls = [call(0, 10), call(130, 140), call(260, 270)];
+  const a = waitsFor(calls, [handBack(70, 'Bash'), handBack(200, 'Agent')]);
+  assert.strictEqual(a.job_wait_min, 1); // 10 s to 70 s
+  assert.strictEqual(a.agent_wait_min, 1); // 140 s to 200 s
+  assert.strictEqual(a.model_min, 2); // 60 s after each
+});
+
+test('where a job and an agent are both waited on, the minutes are the agent\'s', () => {
+  const calls = [call(0, 10), call(200, 210)];
+  const a = waitsFor(calls, [handBack(70, 'Agent'), handBack(130, 'Monitor')]);
+  assert.strictEqual(a.agent_wait_min, 1);
+  assert.strictEqual(a.job_wait_min, 1);
+  assert.strictEqual(a.model_min, 1.2);
+  const both = waitsFor(calls, [handBack(130, 'Agent'), handBack(70, 'Bash')]);
+  assert.strictEqual(both.agent_wait_min, 2);
+  assert.strictEqual(both.job_wait_min, 0);
+});
+
+test('a background job opens no wait while the agent makes other calls', () => {
+  const calls = [call(0, 1, { id: 'job', bg: true }), call(61, 62), call(122, 123), call(300, 301)];
+  const a = waitsFor(calls, [{ session: 'sess-0001', ts: t(183), use_id: 'job', tool: 'Bash' }]);
+  assert.strictEqual(a.job_wait_min, 1); // only 123 s to 183 s, the gap where it lands
+  assert.strictEqual(a.model_min, 4); // 60 + 60 + 117 s
+});
+
+test('job_wait_min is the last trend column, and an old trend file gets an empty cell', () => {
+  assert.strictEqual(TREND_COLUMNS[TREND_COLUMNS.length - 1], 'job_wait_min');
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'dev-loop-audit-')), 'trend.csv');
+  const old = TREND_COLUMNS.slice(0, -1);
+  fs.writeFileSync(file, `${old.join(',')}\n2026-10-12${','.repeat(old.length - 1)}\n`);
+  appendTrend(file, trendRow(compute(data([call(0, 1)]))));
+  const lines = fs.readFileSync(file, 'utf8').trim().split('\n');
+  assert.strictEqual(lines[1].split(',').length, TREND_COLUMNS.length);
+  assert.strictEqual(lines[2].split(',').pop(), '0');
 });
