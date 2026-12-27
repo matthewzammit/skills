@@ -34,12 +34,35 @@ scripts in `scripts/` by hand with Node for the CI and hooks numbers, and follow
 |---|---|---|
 | `/dev-loop-audit setup` | Once per repo | Looks at your CI, hooks and transcripts, asks where records go, how you file tickets, and which day to run it weekly, then creates that schedule for you. |
 | `/dev-loop-audit` | Any time, or weekly | Audits last week (Monday to Monday). Or `/dev-loop-audit last 7 days`, or two dates. |
+| `/dev-loop-audit deep` | Every 1 to 3 months, by hand | Charges every minute of the last 4 weeks to a command, finds what could be many times faster, and ranks it by size of win and risk. **Uses a lot of tokens.** |
 
 When installed as a Claude Code plugin, the command is `/matthewzammit-skills:dev-loop-audit`. It also starts when you ask
 "why is CI so slow?" or "audit our pipeline".
 
 It is **read-only until you pick**: it writes only its report and a row in `trend.csv`. When you pick fixes, it
 builds them on a branch and opens a pull request. It never merges.
+
+## Deep run
+
+**Warning: this uses a lot of tokens.** One real run used about 15 million (about 14 million of them cached re-reads)
+in 12 minutes, and building all its fixes used about five times that. So it shows you the free numbers first (no
+tokens beyond reading them), says the cost, and waits. It then shows a numbered list with the saving, how many times
+faster and the risk of each, and builds only the ones you pick. It never runs on a schedule.
+
+The weekly run looks for known kinds of waste, so it misses fixes that cost only minutes a week. The deep run charges
+every minute to a command, reads the source of the slowest helpers and proves each fix by replaying real past calls.
+You can also just ask: "where were tool calls slow, how much time is spent waiting, and what could be 10x faster?"
+
+What one real run found and built:
+
+| What was slow | Before | After |
+|---|---|---|
+| Release scripts that asked for one item per request | 38 s | 7 s |
+| A ticket search that read pages one after another | 14.5 s | under 3 s |
+| Reopening a screen to check a change | 15 s | 5 s |
+| Lint before a push | 27 to 56 s | 5 to 29 s |
+| Waiting on a push | 33 s | none (it runs in the background) |
+| Hooks on every command (worth less than estimated) | 57 ms | 36 ms |
 
 ## What you get
 
