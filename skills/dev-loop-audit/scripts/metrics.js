@@ -13,11 +13,14 @@
  *   double-counts.
  * - Model time is the gap from a result to the next tool call in the same session, kept only when it is under
  *   10 minutes and no human message falls in between.
- * - When a background subagent hands back inside such a gap, the time up to the hand-back is `agent_wait_min`
- *   (waiting on an agent), not model time.
- * - A background Agent call opens a wait: from its launch until its own hand-back (the notification names the call)
- *   or the first later call that reads its result back (names its agent id), whichever comes first. Any part of a
- *   gap inside an open wait is `agent_wait_min`, not model time. A wait with no end in the window counts nothing.
+ * - When a background task hands back inside such a gap, the time up to the hand-back is waiting, not model time:
+ *   `agent_wait_min` when an agent tool launched it (Agent, Task, SendMessage, Workflow), else `job_wait_min` (Bash,
+ *   Monitor and the rest). A hand-back that names no call counts as an agent's.
+ * - A background agent launch also opens a wait: from its launch until its own hand-back or the first later call
+ *   that reads its result back (names its agent id), whichever comes first. Any part of a gap inside an open wait is
+ *   waiting. A wait with no end in the window counts nothing. A background job opens no such span: while the agent
+ *   makes other calls it is working, not waiting on the job.
+ * - Where an agent and a job are both waited on, the minutes are the agent's. Neither is model time.
  * - A call that waits on the person (a question, a plan to approve) or runs over 30 minutes (a permission prompt
  *   left open) is person time: it is left out of tool and wall time and listed apart.
  * - A machine stall is 10 minutes or more in which no call starts or ends in any session, while a quick tool's call
@@ -39,7 +42,7 @@ const TREND_COLUMNS = [
   'gate_median_s', 'qa_inputs', 'qa_wall_min', 'qa_model_min', 'qa_per_input_s', 'check_step_median_s', 'batched_step_share',
   'agent_wait_min', 'until_misses', 'until_miss_min', 'ci_stuck_queued',
   'agent_commits', 'verified_share', 'test_waits_added', 'rerun_green', 'fix_loops', 'verify_median_s',
-  'gate_then_push', 'gate_then_push_min',
+  'gate_then_push', 'gate_then_push_min', 'job_wait_min',
 ];
 const GATE_THEN_PUSH_S = 1800;
 const READY = /ready in (\d+(?:\.\d+)?)\s*s/i;
@@ -47,6 +50,7 @@ const READY = /ready in (\d+(?:\.\d+)?)\s*s/i;
 const has = (r, t) => r.tags.includes(t);
 const WAITS_ON_PERSON = new Set(['AskUserQuestion', 'ExitPlanMode']);
 const STALLED_S = 1800;
+const AGENT_TOOLS = new Set(['Agent', 'Task', 'SendMessage', 'Workflow']);
 const STALL_MS = 10 * 60000;
 const QUICK_TOOL_RE = /^(?:Read|Edit|Write|Grep|Glob|ToolSearch|TodoWrite|NotebookEdit)$|^mcp__ccd_turn__/;
 
@@ -215,7 +219,7 @@ function coveredMs(a, b, spans) {
 }
 
 /**
- * Per session, the [launch result, end] spans in which the main thread waits on a background Agent call. The end is
+ * Per session, the [launch result, end] spans in which the main thread waits on a background agent. The end is
  * the agent's own hand-back (a notification that names the launching call; an old notification with no call id
  * ends every wait open before it), or the first later call that names the agent id, whichever comes first.
  */
@@ -225,7 +229,7 @@ function backgroundAgentWaits(bySession, events) {
     const evs = events.filter((e) => e.session === s).map((e) => ({ ...e, t: ms(e.ts) }));
     const spans = [];
     for (const r of rs) {
-      if (!r.bg || !(r.name === 'Agent' || r.name === 'Task') || r.t1 == null) continue;
+      if (!r.bg || !AGENT_TOOLS.has(r.name) || r.t1 == null) continue;
       const ends = [];
       const own = evs.filter((e) => e.t > r.t1 && (e.use_id ? e.use_id === r.id : true));
       if (own.length) ends.push(Math.min(...own.map((e) => e.t)));
@@ -263,40 +267,46 @@ function compute(data, ci, fixes = null, checks = null) {
     humansBy.get(h.session).push(ms(h.ts));
   }
 
-  const agentBy = new Map();
+  // Hand-backs per session. One that names no call, or comes from an older calls.json, is an agent's.
+  const toolOf = new Map(calls.map((r) => [r.id, r.name]));
+  const handBacks = new Map();
   for (const e of data.agent_events || []) {
-    if (!agentBy.has(e.session)) agentBy.set(e.session, []);
-    agentBy.get(e.session).push(ms(e.ts));
+    if (!handBacks.has(e.session)) handBacks.set(e.session, []);
+    const tool = e.tool || toolOf.get(e.use_id);
+    handBacks.get(e.session).push({ t: ms(e.ts), agent: !tool || AGENT_TOOLS.has(tool) });
   }
   const waitsBy = backgroundAgentWaits(bySession, data.agent_events || []);
 
-  // Model time after the calls `pred` picks. When a subagent hand-back lands in a gap, the time up to it is waiting on
-  // that agent (agent_wait_min), not model time; only the time after it is the model's.
+  // Model time after the calls `pred` picks. When a hand-back lands in a gap, the time up to it is waiting on that
+  // agent (agent_wait_min) or job (job_wait_min), not model time; only the time after it is the model's.
   function modelAfter(pred) {
     let tot = 0;
     let n = 0;
-    let wait = 0;
+    let agentWait = 0;
+    let jobWait = 0;
     for (const [s, rs] of bySession) {
       const hs = humansBy.get(s) || [];
-      const as = agentBy.get(s) || [];
+      const as = handBacks.get(s) || [];
       for (let i = 0; i < rs.length - 1; i++) {
         const r = rs[i];
         if (!pred(r) || r.t1 == null) continue;
         const nxt = rs[i + 1].t0;
         if (nxt - r.t1 <= 0) continue;
         if (hs.some((h) => r.t1 < h && h <= nxt)) continue;
-        const ev = as.filter((a) => r.t1 < a && a <= nxt);
-        const spans = (waitsBy.get(s) || []).slice();
-        if (ev.length) spans.push([r.t1, Math.max(...ev)]);
-        const w = coveredMs(r.t1, nxt, spans);
-        wait += w;
+        const ev = as.filter((a) => r.t1 < a.t && a.t <= nxt);
+        const last = (agent) => ev.filter((a) => a.agent === agent).map((a) => [r.t1, a.t]);
+        const agentSpans = [...(waitsBy.get(s) || []), ...last(true)];
+        const forAgent = coveredMs(r.t1, nxt, agentSpans);
+        const w = coveredMs(r.t1, nxt, [...agentSpans, ...last(false)]);
+        agentWait += forAgent;
+        jobWait += w - forAgent;
         const gap = nxt - r.t1 - w;
         if (gap <= 0 || gap > 600000) continue;
         tot += gap;
         n++;
       }
     }
-    return { min: round(tot / 60000, 1), gaps: n, agent_wait_min: round(wait / 60000, 1) };
+    return { min: round(tot / 60000, 1), gaps: n, agent_wait_min: round(agentWait / 60000, 1), job_wait_min: round(jobWait / 60000, 1) };
   }
   const toolS = (rs) => rs.filter((r) => !r.wait).map((r) => r.tool_s).filter((x) => x != null);
   const msgTags = (rs) => {
@@ -313,14 +323,16 @@ function compute(data, ci, fixes = null, checks = null) {
   const long = calls.filter((r) => r.tool_s > 60 && !r.wait);
   const waits = calls.filter((r) => r.wait && !r.stalled && r.tool_s != null);
   const stalled = calls.filter((r) => r.stalled);
+  const all = modelAfter(() => true);
   const agent = {
     sessions: bySession.size,
     calls: calls.length,
     humans: data.humans.length,
     tool_sum_min: round(sum(toolS(calls)) / 60, 1),
     wall_min: round(sum([...bySession.values()].map(unionMin)), 1),
-    model_min: modelAfter(() => true).min,
-    agent_wait_min: modelAfter(() => true).agent_wait_min,
+    model_min: all.min,
+    agent_wait_min: all.agent_wait_min,
+    job_wait_min: all.job_wait_min,
     errors: calls.filter((r) => r.is_error).length,
     person_waits: waits.length,
     person_wait_min: round(sum(waits.map((r) => r.tool_s)) / 60, 1),
@@ -620,7 +632,7 @@ function trendRow(M) {
     until_misses: M.agent.until_misses, until_miss_min: M.agent.until_miss_min, ci_stuck_queued: ci.stuck_queued,
     agent_commits: vs && vs.agent_commits, verified_share: vs && vs.verified_share, test_waits_added: vw && vw.added,
     rerun_green: M.agent.rerun_green, fix_loops: M.agent.fix_loops, verify_median_s: M.agent.verify_median_s,
-    gate_then_push: M.gate.gate_then_push, gate_then_push_min: M.gate.gate_then_push_min,
+    gate_then_push: M.gate.gate_then_push, gate_then_push_min: M.gate.gate_then_push_min, job_wait_min: M.agent.job_wait_min,
   };
   return TREND_COLUMNS.map((c) => (v[c] === null || v[c] === undefined ? '' : v[c])).join(',');
 }
@@ -650,6 +662,7 @@ function summary(M) {
   const line = (k, v) => out.push(`${k}: ${typeof v === 'object' && v !== null ? JSON.stringify(v) : v}`);
   out.push(`# Window ${M.window.from} to ${M.window.to} (end exclusive, local time). Every "at" below is UTC.`, '', '## Agent');
   for (const [k, v] of Object.entries(M.agent)) if (!['person_wait_examples', 'machine_stall_examples', 'long_calls', 'top_bash_shapes', 'top_bash_shapes_by_min', 'retry_examples', 'rerun_green_examples', 'fix_loop_examples', 'loops_unbounded_over_60s', 'hook_refusals_by_text'].includes(k)) line(k, v);
+  out.push('agent_wait_min and job_wait_min are not model time. Model time and agent_wait_min from before background jobs were counted apart do not compare.');
   out.push('waits on the person (left out of tool and wall time):', ...M.agent.person_wait_examples.map((e) => `  ${JSON.stringify(e)}`));
   out.push('machine stalls (slept, restarted or froze; calls open across one are left out of tool and wall time):', ...M.agent.machine_stall_examples.map((e) => `  ${JSON.stringify(e)}`));
   out.push(`long calls (the ${M.agent.long_calls.length} longest of ${M.agent.calls_over_60s}):`, ...M.agent.long_calls.map((e) => `  ${JSON.stringify(e)}`));

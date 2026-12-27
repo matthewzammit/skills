@@ -12,6 +12,10 @@
  *   options: --config <file>  --match <folder text> (repeatable)  --projects <dir, default ~/.claude/projects>
  *
  * The rules (see references/checks-agent-time.md):
+ * - A hand-back is Claude Code's <task-notification>: a queue-operation enqueue, a queued_command attachment or a
+ *   user record. The same text within two minutes is one hand-back. Its <tool-use-id> (else its <task-id>) names the
+ *   call that launched the task, which was a background launch whatever its input said. An id that is no main-thread
+ *   call belongs to a subagent's own job and is dropped.
  * - Source: ~/.claude/projects/<encoded path>/*.jsonl for the repo and its worktrees. Main threads only
  *   (isSidechain records are subagents). A resumed session replays its history, so tool calls are
  *   de-duplicated by tool_use id.
@@ -85,13 +89,58 @@ function isHumanMessage(d, content) {
  * Fold transcript records into tool uses, results, human messages and sessions. Pure: give it parsed records.
  * `state` carries over between files.
  */
-function newState() { return { uses: new Map(), results: new Map(), humans: [], agentEvents: [], sessions: {}, lines: 0 }; }
+function newState() {
+  return { uses: new Map(), results: new Map(), humans: [], agentEvents: [], sessions: {}, lines: 0, mainCalls: new Map(), handBacks: new Map() };
+}
+
+/** The text of a hand-back that is not a user record (a queued one, or one attached to a turn), else null. */
+function queuedHandBack(d) {
+  let txt = null;
+  if (d.type === 'queue-operation' && d.operation === 'enqueue') txt = textOf(d.content);
+  else if (d.type === 'attachment') {
+    const a = d.attachment || {};
+    if (a.type === 'queued_command' && a.origin && a.origin.kind === 'task-notification') txt = textOf(a.prompt);
+  }
+  return txt && /^\s*<task-notification>/.test(txt) ? txt : null;
+}
+
+// The same hand-back is written two or three ways, seconds apart (at most 40 s in four weeks of real transcripts).
+const SAME_HAND_BACK_MS = 120000;
+
+/** Record one hand-back, once. It names the launching call (tool-use-id) or at least its task (task-id). */
+function addHandBack(state, sid, ts, txt) {
+  const key = `${sid}\n${txt.trim()}`;
+  const t = ms(ts);
+  const seen = state.handBacks.get(key);
+  if (seen && Math.abs(t - seen.last) < SAME_HAND_BACK_MS) {
+    seen.last = t;
+    if (ts < seen.ev.ts) seen.ev.ts = ts;
+    return;
+  }
+  const ev = { session: sid, ts };
+  const useId = /<tool-use-id>\s*([^<\s]+)\s*<\/tool-use-id>/.exec(txt);
+  const taskId = /<task-id>\s*([^<\s]+)\s*<\/task-id>/.exec(txt);
+  if (useId) ev.use_id = useId[1];
+  if (taskId) ev.task_id = taskId[1];
+  state.handBacks.set(key, { last: t, ev });
+  state.agentEvents.push(ev);
+}
 
 function addRecord(state, d, folder, file, win) {
-  if (d.type !== 'assistant' && d.type !== 'user') return;
   if (d.isSidechain) return;
   const ts = d.timestamp;
-  if (!ts || ts < win.startIso || ts >= win.endIso) return;
+  const inWindow = Boolean(ts) && ts >= win.startIso && ts < win.endIso;
+  const queued = queuedHandBack(d);
+  if (queued !== null) {
+    if (inWindow) addHandBack(state, d.sessionId || folder, ts, queued);
+    return;
+  }
+  if (d.type !== 'assistant' && d.type !== 'user') return;
+  // Every main-thread call, in the window or not: a hand-back can name a call launched before the window.
+  if (d.type === 'assistant' && d.message && Array.isArray(d.message.content)) {
+    for (const c of d.message.content) if (c && c.type === 'tool_use' && c.id) state.mainCalls.set(c.id, c.name || '');
+  }
+  if (!inWindow) return;
   state.lines++;
   const sid = d.sessionId || folder;
   const meta = state.sessions[sid] || (state.sessions[sid] = {
@@ -134,12 +183,7 @@ function addRecord(state, d, folder, file, win) {
     }
   }
   if (!isResult && isAgentNotification(d, content)) {
-    // The notification names the call that launched the task, so a wait can end at its own agent's hand-back.
-    const txt = textOf(content);
-    const useId = /<tool-use-id>\s*([^<\s]+)\s*<\/tool-use-id>/.exec(txt);
-    const ev = { session: sid, ts };
-    if (useId) ev.use_id = useId[1];
-    state.agentEvents.push(ev);
+    addHandBack(state, sid, ts, textOf(content));
     return;
   }
   if (!isResult && isHumanMessage(d, content)) {
@@ -370,6 +414,38 @@ function tagCall(rec, cfg) {
   return tags;
 }
 
+// What a launch's result says its task id is, per tool.
+const TASK_ID = {
+  Bash: /(?:running in background with ID: |moved to the background \(ID: )([\w-]+)/,
+  Monitor: /Monitor started \(task ([\w-]+)/,
+  Agent: /agentId:\s*([\w-]+)/,
+  Task: /agentId:\s*([\w-]+)/,
+  Workflow: /Task ID: ([\w-]+)/,
+};
+
+/**
+ * Tie each hand-back to its launch: fill in a missing call id from the task id, drop one that no main-thread call
+ * made, and mark every named call as a background launch. Changes `state.agentEvents` and `calls`.
+ */
+function matchHandBacks(state, calls) {
+  const byId = new Map(calls.map((r) => [r.id, r]));
+  const byTask = new Map();
+  for (const r of calls) {
+    const res = state.results.get(r.id);
+    const m = res && TASK_ID[r.name] && TASK_ID[r.name].exec(res.txt.slice(0, 600));
+    if (m) byTask.set(m[1], r.id);
+  }
+  state.agentEvents = state.agentEvents.filter((e) => {
+    if (!e.use_id && byTask.has(e.task_id)) e.use_id = byTask.get(e.task_id);
+    if (!e.use_id) return true;
+    if (!state.mainCalls.has(e.use_id)) return false;
+    e.tool = state.mainCalls.get(e.use_id);
+    const call = byId.get(e.use_id);
+    if (call) call.bg = true;
+    return true;
+  });
+}
+
 /** Pair uses with results, tag them, and sort by time. */
 function buildCalls(state, cfg) {
   const calls = [];
@@ -384,9 +460,10 @@ function buildCalls(state, cfg) {
       rec.is_error = r.isError;
       Object.assign(rec, r.extra);
       // A background agent's launch result names its id; a later call that names it reads the result back.
-      if (use.bg && (use.name === 'Agent' || use.name === 'Task')) {
+      if (use.name === 'Agent' || use.name === 'Task') {
         const id = /agentId:\s*([\w-]+)/.exec(r.txt);
         if (id) rec.agent_id = id[1];
+        if (/^\s*Async agent launched/.test(r.txt)) rec.bg = true;
       }
     } else {
       Object.assign(rec, { ts_res: null, tool_s: null, res_head: '', res_tail: '', is_error: null });
@@ -395,13 +472,14 @@ function buildCalls(state, cfg) {
     calls.push(rec);
   }
   calls.sort((a, b) => (a.ts_use < b.ts_use ? -1 : a.ts_use > b.ts_use ? 1 : 0));
+  matchHandBacks(state, calls);
   return calls;
 }
 
 async function readFile(state, file, folder, win) {
   const rl = readline.createInterface({ input: fs.createReadStream(file, { encoding: 'utf8' }), crlfDelay: Infinity });
   for await (const line of rl) {
-    if (!line.includes('"type":"assistant"') && !line.includes('"type":"user"')) continue;
+    if (!line.includes('"type":"assistant"') && !line.includes('"type":"user"') && !line.includes('<task-notification>')) continue;
     let d;
     try { d = JSON.parse(line); } catch { continue; }
     addRecord(state, d, folder, path.basename(file), win);

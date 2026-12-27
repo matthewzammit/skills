@@ -13,11 +13,18 @@ when a script changed: a new rule moves the numbers a few percent.
 - **Tool time** = a call's result time minus its start. **Model time** = from a result to the next call in the same
   session; gaps over 10 minutes and gaps with a human message in them are left out (that is the person, not the
   model).
-- **Agent wait:** time the main thread spends waiting on a background subagent is `agent_wait_min`, not model time.
-  A wait opens when an `Agent` call with `run_in_background` returns, and ends at that agent's own hand-back (the
-  notification names the launching call) or at the first later call that reads its result back by its agent id,
-  whichever comes first. Any part of a gap inside an open wait, or before a hand-back in the gap, is wait. A wait
-  with no end in the window counts nothing. Without this, one week read about 130 minutes of waiting as model time.
+- **Hand-backs:** Claude Code tells the main thread that a background task ended with a `<task-notification>`,
+  written as a queued message, an attachment or a user record. The same text within two minutes counts once. Its
+  `<tool-use-id>` (else its `<task-id>`) names the launching call, which was a background launch whatever its input
+  said. An id that is no main-thread call belongs to a subagent's own job and is dropped.
+- **Agent wait and job wait:** time before a hand-back in the gap where it lands is waiting, not model time:
+  `agent_wait_min` when `Agent`, `Task`, `SendMessage` or `Workflow` launched the task, `job_wait_min` for `Bash`,
+  `Monitor` and the rest. A hand-back that names no call counts as an agent's. A background agent launch also opens a
+  wait that ends at its hand-back or at the first later call that reads its result back by agent id; any part of a gap
+  inside it is agent wait. A background job opens no such wait: while other calls run, the agent is working. Where
+  both are open, the minutes are the agent's. A wait with no end in the window counts nothing. Without this, one week
+  read about 130 minutes of waiting as model time.
+- `agent_wait_min` and model time from before job waits were counted apart do not compare with newer ones.
 - **Wall time** = the union of tool intervals. Calls sent in one message run in sequence or overlap, so a plain sum
   of tool times double-counts.
 - **Person time:** a question to the person, a plan waiting for approval, or any call over 30 minutes (a
