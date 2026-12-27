@@ -22,7 +22,7 @@ Sections find local problems; whole-app lenses find the ones that cross folders.
 | Security | survey brief, whole app | Each finding tied to a concrete attack or leak path, judged against the repo's own security principles. A light check: for a deep pass that proves every finding, run `adversarial-audit`. |
 | Failure modes | survey brief, whole app | Network loss, concurrency, data extremes, swallowed errors, and **spec gaps**: behaviour nobody wrote down. Pin each with a test. |
 | State machines | [state-machine-brief](../templates/state-machine-brief.md) | Pieces of state with rules nobody named, tested against a fixed event list. Most real bugs in a live app are holes here. |
-| Speed | survey brief, second wave | Startup, memory, slow screens, test time. Measure first; every speed PR shows before and after. |
+| Speed | survey brief, second wave | Startup, memory, slow screens, test time. Measure first; every speed PR shows before and after. For a deeper pass on speed and cost, run `performance-cost-audit`. |
 | Tests | survey brief, second wave | Tests that cannot fail, tests tied to internals, pure logic with none. **Property tests** on the core pure logic (maths, parsers, state machines). |
 | Structure | survey brief, second wave | Pieces that should change together and do not: hidden links (copies, globals read across modules, call-order rules), needless links (callers on internals, stable code importing volatile code), surplus (pass-through wrappers, speculative config). |
 

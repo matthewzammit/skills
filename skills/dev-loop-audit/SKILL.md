@@ -1,6 +1,6 @@
 ---
 name: dev-loop-audit
-description: "Development loop audit for a repo - CI, git hooks and AI agent time (failures, flakes, holes on the main branch, slow jobs, billed minutes, slow pre-push gate, Claude Code's waits and retries), ranked by minutes lost, with a trend and fixes to pick. Use when someone asks why CI or the agent is slow or flaky, wants a CI audit, or wants a weekly audit scheduled. Its `deep` mode audits weeks of agent history: use it when asked where tool calls were slow, to audit my history for slow tool calls, how much time agents spend waiting, or what could be 10x faster, ranked by size of win and level of risk. `deep` uses a lot of tokens, so it shows the cost and a list before building anything."
+description: "Development loop audit for a repo - CI, git hooks and AI agent time (failures, flakes, holes on the main branch, slow jobs, billed minutes, slow pre-push gate, Claude Code's waits and retries), ranked by minutes lost, with a trend and fixes to pick. Use when someone asks why CI or the agent is slow or flaky, wants a CI audit, or wants a weekly audit scheduled. Its `deep` mode audits weeks of agent history: use it when asked where tool calls were slow, to audit my history for slow tool calls, how much time agents spend waiting, or what could be 10x faster, ranked by size of win and level of risk. `deep` uses a lot of tokens, so it shows the cost and a list before building anything. For a slow app or high bills for users use performance-cost-audit instead."
 argument-hint: "[setup | deep | last week | last 7 days | YYYY-MM-DD YYYY-MM-DD]"
 ---
 
@@ -11,6 +11,9 @@ ones, and ask which fixes to build. Three areas, one ranking: **CI** (GitHub Act
 the checks people run before a push), and **agent time** (what Claude Code spent waiting, retrying and checking its
 work on a simulator or in a browser). Agent time is often the biggest cost and the one nobody measures.
 A fourth list asks where agent work is **not proven**: stamps on commits, checks re-run until green, a verify step.
+
+A slow app for its users, or what it costs to run, is not this skill: use
+[performance-cost-audit](../performance-cost-audit/).
 
 Talk to the person in short, plain sentences, with a recommendation. Every number comes from a script or a
 command; an estimate says "estimated". **Read-only until the person picks fixes**: the only files you write before

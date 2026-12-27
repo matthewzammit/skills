@@ -29,7 +29,8 @@ private first.
 - **The name starts with the word people search for**: `retro-session`, not `session-retro`. Type the first
   word of the job ("retro", "figma", "weekly") and the skill shows up beside the others for it.
 - **The last word says the job**: an **audit** checks against a standard and gives a ranked report, with fixing
-  optional (`weekly-audit`, `dev-loop-audit`, `adversarial-audit`); a **review** reads the code and lands the fixes
+  optional (`weekly-audit`, `dev-loop-audit`, `adversarial-audit`,
+  `performance-cost-audit`); a **review** reads the code and lands the fixes
   as pull requests (`code-quality-review`); a **pass** goes over a product one section at a time (`qol-pass`); a
   **cleanup** finds what can go and removes only what you pick (`tests-cleanup`). Pick the word that fits a new skill,
   so the names keep meaning one thing each.
