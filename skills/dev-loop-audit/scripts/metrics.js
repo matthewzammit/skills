@@ -16,10 +16,9 @@
  * - When a background task hands back inside such a gap, the time up to the hand-back is waiting, not model time:
  *   `agent_wait_min` when an agent tool launched it (Agent, Task, SendMessage, Workflow), else `job_wait_min` (Bash,
  *   Monitor and the rest). A hand-back that names no call counts as an agent's.
- * - A background agent launch also opens a wait: from its launch until its own hand-back or the first later call
- *   that reads its result back (names its agent id), whichever comes first. Any part of a gap inside an open wait is
- *   waiting. A wait with no end in the window counts nothing. A background job opens no such span: while the agent
- *   makes other calls it is working, not waiting on the job.
+ * - Only that gap counts, never the whole time from launch to hand-back: while the main thread makes other calls it is
+ *   working, not waiting. An agent with no hand-back on record counts the gap before the call that reads its result
+ *   back (names its agent id).
  * - Where an agent and a job are both waited on, the minutes are the agent's. Neither is model time.
  * - A call that waits on the person (a question, a plan to approve) or runs over 30 minutes (a permission prompt
  *   left open) is person time: it is left out of tool and wall time and listed apart.
@@ -219,25 +218,19 @@ function coveredMs(a, b, spans) {
 }
 
 /**
- * Per session, the [launch result, end] spans in which the main thread waits on a background agent. The end is
- * the agent's own hand-back (a notification that names the launching call; an old notification with no call id
- * ends every wait open before it), or the first later call that names the agent id, whichever comes first.
+ * Per session, the gaps before a call that reads a background agent's result back, for an agent with no hand-back on
+ * record: `[previous call's end, read-back]`. An agent that hands back is counted where its hand-back lands.
  */
-function backgroundAgentWaits(bySession, events) {
+function readBackWaits(bySession, events) {
   const out = new Map();
   for (const [s, rs] of bySession) {
     const evs = events.filter((e) => e.session === s).map((e) => ({ ...e, t: ms(e.ts) }));
     const spans = [];
     for (const r of rs) {
-      if (!r.bg || !AGENT_TOOLS.has(r.name) || r.t1 == null) continue;
-      const ends = [];
-      const own = evs.filter((e) => e.t > r.t1 && (e.use_id ? e.use_id === r.id : true));
-      if (own.length) ends.push(Math.min(...own.map((e) => e.t)));
-      if (r.agent_id) {
-        const back = rs.find((x) => x.t0 > r.t1 && `${x.input || ''} ${x.path || ''} ${x.cmd || ''}`.includes(r.agent_id));
-        if (back) ends.push(back.t0);
-      }
-      if (ends.length) spans.push([r.t1, Math.min(...ends)]);
+      if (!r.bg || !r.agent_id || !AGENT_TOOLS.has(r.name) || r.t1 == null) continue;
+      if (evs.some((e) => e.t > r.t1 && (e.use_id ? e.use_id === r.id : true))) continue;
+      const i = rs.findIndex((x) => x.t0 > r.t1 && `${x.input || ''} ${x.path || ''} ${x.cmd || ''}`.includes(r.agent_id));
+      if (i > 0 && rs[i - 1].t1 != null) spans.push([rs[i - 1].t1, rs[i].t0]);
     }
     if (spans.length) out.set(s, spans);
   }
@@ -275,7 +268,7 @@ function compute(data, ci, fixes = null, checks = null) {
     const tool = e.tool || toolOf.get(e.use_id);
     handBacks.get(e.session).push({ t: ms(e.ts), agent: !tool || AGENT_TOOLS.has(tool) });
   }
-  const waitsBy = backgroundAgentWaits(bySession, data.agent_events || []);
+  const waitsBy = readBackWaits(bySession, data.agent_events || []);
 
   // Model time after the calls `pred` picks. When a hand-back lands in a gap, the time up to it is waiting on that
   // agent (agent_wait_min) or job (job_wait_min), not model time; only the time after it is the model's.
@@ -284,6 +277,7 @@ function compute(data, ci, fixes = null, checks = null) {
     let n = 0;
     let agentWait = 0;
     let jobWait = 0;
+    const longest = [];
     for (const [s, rs] of bySession) {
       const hs = humansBy.get(s) || [];
       const as = handBacks.get(s) || [];
@@ -300,13 +294,14 @@ function compute(data, ci, fixes = null, checks = null) {
         const w = coveredMs(r.t1, nxt, [...agentSpans, ...last(false)]);
         agentWait += forAgent;
         jobWait += w - forAgent;
+        if (w > 0) longest.push({ session: s.slice(0, 8), at: r.ts_res.slice(5, 16), min: round(w / 60000, 1), on: forAgent * 2 >= w ? 'agent' : 'job' });
         const gap = nxt - r.t1 - w;
         if (gap <= 0 || gap > 600000) continue;
         tot += gap;
         n++;
       }
     }
-    return { min: round(tot / 60000, 1), gaps: n, agent_wait_min: round(agentWait / 60000, 1), job_wait_min: round(jobWait / 60000, 1) };
+    return { min: round(tot / 60000, 1), gaps: n, agent_wait_min: round(agentWait / 60000, 1), job_wait_min: round(jobWait / 60000, 1), longest: longest.sort((a, b) => b.min - a.min).slice(0, 5) };
   }
   const toolS = (rs) => rs.filter((r) => !r.wait).map((r) => r.tool_s).filter((x) => x != null);
   const msgTags = (rs) => {
@@ -333,6 +328,7 @@ function compute(data, ci, fixes = null, checks = null) {
     model_min: all.min,
     agent_wait_min: all.agent_wait_min,
     job_wait_min: all.job_wait_min,
+    background_wait_examples: all.longest,
     errors: calls.filter((r) => r.is_error).length,
     person_waits: waits.length,
     person_wait_min: round(sum(waits.map((r) => r.tool_s)) / 60, 1),
@@ -661,7 +657,8 @@ function summary(M) {
   const out = [];
   const line = (k, v) => out.push(`${k}: ${typeof v === 'object' && v !== null ? JSON.stringify(v) : v}`);
   out.push(`# Window ${M.window.from} to ${M.window.to} (end exclusive, local time). Every "at" below is UTC.`, '', '## Agent');
-  for (const [k, v] of Object.entries(M.agent)) if (!['person_wait_examples', 'machine_stall_examples', 'long_calls', 'top_bash_shapes', 'top_bash_shapes_by_min', 'retry_examples', 'rerun_green_examples', 'fix_loop_examples', 'loops_unbounded_over_60s', 'hook_refusals_by_text'].includes(k)) line(k, v);
+  for (const [k, v] of Object.entries(M.agent)) if (!['background_wait_examples', 'person_wait_examples', 'machine_stall_examples', 'long_calls', 'top_bash_shapes', 'top_bash_shapes_by_min', 'retry_examples', 'rerun_green_examples', 'fix_loop_examples', 'loops_unbounded_over_60s', 'hook_refusals_by_text'].includes(k)) line(k, v);
+  out.push('longest waits on an agent or a job (one long one can make up most of a total):', ...M.agent.background_wait_examples.map((e) => `  ${JSON.stringify(e)}`));
   out.push('agent_wait_min and job_wait_min are not model time. Model time and agent_wait_min from before background jobs were counted apart do not compare.');
   out.push('waits on the person (left out of tool and wall time):', ...M.agent.person_wait_examples.map((e) => `  ${JSON.stringify(e)}`));
   out.push('machine stalls (slept, restarted or froze; calls open across one are left out of tool and wall time):', ...M.agent.machine_stall_examples.map((e) => `  ${JSON.stringify(e)}`));

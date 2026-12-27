@@ -19,11 +19,11 @@ when a script changed: a new rule moves the numbers a few percent.
   said. An id that is no main-thread call belongs to a subagent's own job and is dropped.
 - **Agent wait and job wait:** time before a hand-back in the gap where it lands is waiting, not model time:
   `agent_wait_min` when `Agent`, `Task`, `SendMessage` or `Workflow` launched the task, `job_wait_min` for `Bash`,
-  `Monitor` and the rest. A hand-back that names no call counts as an agent's. A background agent launch also opens a
-  wait that ends at its hand-back or at the first later call that reads its result back by agent id; any part of a gap
-  inside it is agent wait. A background job opens no such wait: while other calls run, the agent is working. Where
-  both are open, the minutes are the agent's. A wait with no end in the window counts nothing. Without this, one week
-  read about 130 minutes of waiting as model time.
+  `Monitor` and the rest. A hand-back that names no call counts as an agent's. Only that gap
+  counts, never the time from launch to hand-back: while other calls run, the main thread is working. An agent with no
+  hand-back on record counts the gap before the call that reads its result back by agent id. Where both are waited on,
+  the minutes are the agent's. Without this, one week read about 130 minutes of waiting as model time. The five longest
+  waits are listed (`background_wait_examples`): one overnight wait can be a quarter of a total, so name it.
 - `agent_wait_min` and model time from before job waits were counted apart do not compare with newer ones.
 - **Wall time** = the union of tool intervals. Calls sent in one message run in sequence or overlap, so a plain sum
   of tool times double-counts.
